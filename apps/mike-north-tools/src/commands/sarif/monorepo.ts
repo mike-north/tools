@@ -71,7 +71,8 @@ export function monorepoMerge(
       root,
       (workspace.rootManifest as { packageManager?: string }).packageManager,
     );
-  const targets = workspace.packages.filter(
+  const members = workspace.packages.filter((p) => p.dir !== ".");
+  const targets = (members.length > 0 ? members : workspace.packages).filter(
     (p) =>
       typeof (p.manifest as { scripts?: Record<string, string> }).scripts?.[
         options.script
@@ -98,8 +99,18 @@ export function monorepoMerge(
           options.scriptArgs.map((a) => a.replaceAll("%report%", report)),
         ),
         // The script's own output goes to stderr; stdout stays the result.
-        { cwd: join(root, pkg.dir), stdio: ["ignore", 2, 2] },
+        {
+          cwd: join(root, pkg.dir),
+          stdio: ["ignore", 2, 2],
+          // Windows package managers are .cmd shims.
+          shell: process.platform === "win32",
+        },
       );
+      if (result.error !== undefined)
+        throw new Error(
+          `Could not run ${packageManager} in ${pkg.dir}: ${result.error.message}`,
+          { cause: result.error },
+        );
       return {
         name: pkg.name,
         dir: pkg.dir,
@@ -120,7 +131,10 @@ export function monorepoMerge(
       );
     const merged = complete
       ? mergeReports({
-          inputs: packages.map((p) => p.report),
+          inputs: packages.map((p) => ({
+            file: p.report,
+            baseDir: join(root, p.dir),
+          })),
           root,
           output,
         })
@@ -136,7 +150,10 @@ export function monorepoMerge(
         reported: p.reported,
       })),
       scriptStatus,
-      merged,
+      merged:
+        merged === null
+          ? null
+          : { ...merged, inputs: packages.map((p) => p.name) },
     };
   } finally {
     rmSync(tmp, { recursive: true, force: true });

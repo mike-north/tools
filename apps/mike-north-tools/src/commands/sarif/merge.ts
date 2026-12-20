@@ -16,6 +16,7 @@ type Json = Record<string, unknown>;
 
 interface Location {
   uri?: string;
+  uriBaseId?: string;
   index?: number;
   [key: string]: unknown;
 }
@@ -39,10 +40,19 @@ interface Invocation {
 }
 
 interface Run {
-  tool: { driver: { name?: string; rules?: Rule[]; [key: string]: unknown } };
+  tool: {
+    driver: { name?: string; rules?: Rule[]; [key: string]: unknown };
+    extensions?: unknown[];
+  };
   results?: Finding[];
-  artifacts?: { location?: Location; [key: string]: unknown }[];
+  artifacts?: {
+    location?: Location;
+    parentIndex?: number;
+    [key: string]: unknown;
+  }[];
   invocations?: Invocation[];
+  originalUriBaseIds?: Record<string, { uri?: string }>;
+  automationDetails?: { id?: string };
   [key: string]: unknown;
 }
 
@@ -110,6 +120,8 @@ function eslintToRuns({ results, rulesMeta }: EslintReport): Run[] {
   const sarif = JSON.parse(formatSarif(withRules, { rulesMeta: meta })) as {
     runs: Run[];
   };
+  for (const run of sarif.runs)
+    run.invocations ??= [{ executionSuccessful: true }];
   return sarif.runs;
 }
 
@@ -131,64 +143,135 @@ function readRuns(file: string): Run[] {
   throw new Error(`${file} is neither a SARIF log nor an ESLint JSON report.`);
 }
 
+/** One report to merge, and the folder its relative file URIs are relative to. */
+export interface ReportInput {
+  readonly file: string;
+  readonly baseDir: string;
+}
+
+/** Calls `visit` on every `artifactLocation` anywhere in the value. */
+function eachArtifactLocation(value: unknown, visit: (l: Location) => void) {
+  if (Array.isArray(value)) {
+    for (const item of value) eachArtifactLocation(item, visit);
+  } else if (isObject(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "artifactLocation" && isObject(child))
+        visit(child);
+      eachArtifactLocation(child, visit);
+    }
+  }
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /**
  * Makes a location URI relative to `root`, so it does not depend on the
- * machine that produced the report. Relative URIs are taken as already
- * relative to the root.
+ * machine that produced the report. A relative URI is resolved against its
+ * `uriBaseId` when that names a file: base, otherwise against `baseDir`.
  */
-function relativize(location: Location, root: string): void {
+function relativize(
+  location: Location,
+  run: Run,
+  root: string,
+  baseDir: string,
+): void {
   if (location.uri === undefined) return;
   let path: string;
   if (/^file:/i.test(location.uri)) path = fileURLToPath(location.uri);
   else if (isAbsolute(location.uri)) path = location.uri;
   else if (/^[a-z][a-z0-9+.-]*:/i.test(location.uri)) return;
-  else path = resolve(root, decodeURIComponent(location.uri));
+  else {
+    const base =
+      location.uriBaseId === undefined
+        ? undefined
+        : run.originalUriBaseIds?.[location.uriBaseId]?.uri;
+    const baseDirectory =
+      base !== undefined && /^file:/i.test(base)
+        ? fileURLToPath(base)
+        : baseDir;
+    path = resolve(baseDirectory, safeDecode(location.uri));
+  }
   const rel = relative(root, path);
   if (isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`)) {
     throw new Error(`A finding is in ${path}, outside ${root}.`);
   }
   location.uri = rel.split(sep).map(encodeURIComponent).join("/");
+  delete location.uriBaseId;
 }
 
-function locationsOf(run: Run): Location[] {
-  const found: Location[] = [];
-  for (const artifact of run.artifacts ?? [])
-    if (artifact.location !== undefined) found.push(artifact.location);
-  const notifications = (run.invocations ?? []).flatMap(
-    (i) => i.toolConfigurationNotifications ?? [],
+/** Runs that cannot be merged safely (rules in extensions) stay on their own. */
+function hasExtensions(run: Run): boolean {
+  return (
+    Array.isArray(run.tool.extensions) ||
+    (run.results ?? []).some((r) => {
+      const rule = r["rule"] as { toolComponent?: unknown } | undefined;
+      return rule?.toolComponent !== undefined;
+    })
   );
-  for (const finding of [...(run.results ?? []), ...notifications]) {
-    for (const loc of finding.locations ?? []) {
-      const art = loc.physicalLocation?.artifactLocation;
-      if (art !== undefined) found.push(art);
-    }
-  }
-  return found;
 }
 
 /**
- * Combines runs of the same tool (same driver name) into one run, with rule
- * metadata, artifacts and findings merged; runs of different tools stay
- * separate. `ruleIndex` and artifact `index` values are rebuilt.
+ * Combines runs of the same tool and category (same driver name and
+ * `automationDetails.id`) into one run, with rule metadata and artifacts
+ * merged, findings kept, and every `ruleIndex` and artifact `index` rebuilt.
+ * Runs of different tools stay separate. A run whose rules live in tool
+ * extensions is never combined.
  */
-function mergeRuns(runs: readonly Run[], root: string): Run[] {
+function mergeRuns(
+  runs: readonly { run: Run; baseDir: string }[],
+  root: string,
+): Run[] {
   const groups = new Map<string, Run[]>();
-  for (const run of runs) {
-    for (const loc of locationsOf(run)) relativize(loc, root);
-    const key = run.tool.driver.name ?? "";
+  runs.forEach(({ run, baseDir }, n) => {
+    // Index-only locations name an artifact of this run; make them uri-based
+    // first, since indexes mean something else once runs are combined.
+    eachArtifactLocation(run, (l) => {
+      if (l.uri === undefined && l.index !== undefined) {
+        const uri = run.artifacts?.[l.index]?.location?.uri;
+        if (uri !== undefined) l.uri = uri;
+      }
+    });
+    const parentUris = (run.artifacts ?? []).map((a) =>
+      a.parentIndex === undefined
+        ? undefined
+        : run.artifacts?.[a.parentIndex]?.location?.uri,
+    );
+    for (const artifact of run.artifacts ?? [])
+      if (artifact.location !== undefined)
+        relativize(artifact.location, run, root, baseDir);
+    eachArtifactLocation(run, (l) => {
+      relativize(l, run, root, baseDir);
+    });
+    (run.artifacts ?? []).forEach((artifact, i) => {
+      const parent = parentUris[i];
+      delete artifact.parentIndex;
+      if (parent !== undefined) (artifact as Json)["parentUri"] = parent;
+    });
+    delete run.originalUriBaseIds;
+    const key = hasExtensions(run)
+      ? `#${String(n)}`
+      : JSON.stringify([
+          run.tool.driver.name ?? "",
+          run.automationDetails?.id ?? "",
+        ]);
     groups.set(key, [...(groups.get(key) ?? []), run]);
-  }
+  });
   return [...groups.values()].map((group) => {
     const [first] = group as [Run, ...Run[]];
     const rules = new Map<string, Rule>();
     const artifactIndex = new Map<string, number>();
     const artifacts: NonNullable<Run["artifacts"]> = [];
     const results: Finding[] = [];
-    const notifications: Finding[] = [];
-    let successful = true;
+    const invocations: Invocation[] = [];
     for (const run of group) {
-      const own = run.tool.driver.rules ?? [];
-      for (const rule of own) if (!rules.has(rule.id)) rules.set(rule.id, rule);
+      for (const rule of run.tool.driver.rules ?? [])
+        if (!rules.has(rule.id)) rules.set(rule.id, rule);
       for (const artifact of run.artifacts ?? []) {
         const uri = artifact.location?.uri;
         if (uri !== undefined && !artifactIndex.has(uri)) {
@@ -197,12 +280,16 @@ function mergeRuns(runs: readonly Run[], root: string): Run[] {
         }
       }
       results.push(...(run.results ?? []));
-      for (const invocation of run.invocations ?? []) {
-        if (invocation.executionSuccessful === false) successful = false;
-        notifications.push(
-          ...(invocation.toolConfigurationNotifications ?? []),
-        );
-      }
+      invocations.push(...(run.invocations ?? []));
+    }
+    for (const artifact of artifacts) {
+      const parentUri = (artifact as Json)["parentUri"];
+      delete (artifact as Json)["parentUri"];
+      const parent =
+        typeof parentUri === "string"
+          ? artifactIndex.get(parentUri)
+          : undefined;
+      if (parent !== undefined) artifact.parentIndex = parent;
     }
     const ruleList = [...rules.values()];
     const ruleIndex = new Map(ruleList.map((r, i) => [r.id, i]));
@@ -211,27 +298,21 @@ function mergeRuns(runs: readonly Run[], root: string): Run[] {
         result.ruleId === undefined ? undefined : ruleIndex.get(result.ruleId);
       if (index === undefined) delete result.ruleIndex;
       else result.ruleIndex = index;
-      for (const loc of result.locations ?? []) {
-        const art = loc.physicalLocation?.artifactLocation;
-        if (art?.uri === undefined) continue;
-        const i = artifactIndex.get(art.uri);
-        if (i === undefined) delete art.index;
-        else art.index = i;
-      }
+      const rule = result["rule"] as { index?: number } | undefined;
+      if (rule !== undefined) delete rule.index;
     }
+    eachArtifactLocation({ results }, (l) => {
+      const i = l.uri === undefined ? undefined : artifactIndex.get(l.uri);
+      if (i === undefined) delete l.index;
+      else l.index = i;
+    });
     const merged: Run = {
       ...first,
       tool: { driver: { ...first.tool.driver, rules: ruleList } },
       results,
-      invocations: [
-        {
-          executionSuccessful: successful,
-          ...(notifications.length > 0
-            ? { toolConfigurationNotifications: notifications }
-            : {}),
-        },
-      ],
     };
+    if (invocations.length > 0) merged.invocations = invocations;
+    else delete merged.invocations;
     if (artifacts.length > 0) merged.artifacts = artifacts;
     else delete merged.artifacts;
     return merged;
@@ -240,23 +321,31 @@ function mergeRuns(runs: readonly Run[], root: string): Run[] {
 
 /**
  * Merges the reports into one SARIF file at `output`. Every input must exist
- * and parse; otherwise nothing is written and a stale `output` is removed, so
- * a partial analysis is never mistaken for a complete one.
+ * and parse; otherwise nothing is written and an older `output` is removed,
+ * so a partial analysis is never mistaken for a complete one. The output
+ * may not be one of the inputs.
  */
 export function mergeReports(options: {
-  readonly inputs: readonly string[];
+  readonly inputs: readonly ReportInput[];
   readonly root: string;
   readonly output: string;
 }): MergeReport {
   const { inputs, root, output } = options;
+  if (inputs.some((i) => resolve(i.file) === resolve(output)))
+    throw new Error(`The output ${output} is also an input; pick another.`);
   rmSync(output, { force: true });
-  const missing = inputs.filter((file) => !existsSync(file));
+  const missing = inputs.filter((i) => !existsSync(i.file));
   if (missing.length > 0)
     throw new Error(
-      `Missing reports: ${missing.map((f) => relative(root, f) || f).join(", ")}. Nothing was written.`,
+      `Missing reports: ${missing.map((i) => relative(root, i.file) || i.file).join(", ")}. Nothing was written.`,
     );
   if (inputs.length === 0) throw new Error("No reports to merge.");
-  const runs = mergeRuns(inputs.flatMap(readRuns), root);
+  const runs = mergeRuns(
+    inputs.flatMap(({ file, baseDir }) =>
+      readRuns(file).map((run) => ({ run, baseDir })),
+    ),
+    root,
+  );
   const log = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -266,7 +355,7 @@ export function mergeReports(options: {
   writeFileSync(output, `${JSON.stringify(log, null, 2)}\n`);
   return {
     output,
-    inputs,
+    inputs: inputs.map((i) => i.file),
     runs: runs.length,
     findings: runs.reduce((n, r) => n + (r.results?.length ?? 0), 0),
   };

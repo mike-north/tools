@@ -13,6 +13,15 @@ import {
 } from "./monorepo.ts";
 import { findWorkspace } from "../npm/workspace.ts";
 
+/** The workspace root, or the current folder where there is no package.json. */
+function defaultRoot(cwd: string): string {
+  try {
+    return findWorkspace(cwd).root;
+  } catch {
+    return cwd;
+  }
+}
+
 function mergeCommand() {
   return defineCommand({
     name: "merge",
@@ -20,7 +29,7 @@ function mergeCommand() {
     useWhen:
       "Use when several tools or jobs each wrote a SARIF report (or an ESLint JSON report) and one file is needed, for example for a single GitHub Code Scanning upload with paths that do not depend on the CI runner.",
     description:
-      "Reads each report, which is a SARIF log from any tool or an ESLint JSON report (plain, or with metadata), and writes one SARIF 2.1.0 file. Runs of the same tool are combined, with rule metadata and artifacts merged and findings kept; runs of different tools stay separate runs. Every file path is rewritten relative to the repository root (the workspace root found from the current folder, or --root), URI-encoded, and a path outside the root is an error. ESLint messages that are fatal and have no rule (parse errors) get the rule eslint/parse-error. If any report is missing or unreadable, nothing is written and an older output file is removed, so a partial analysis cannot be uploaded as a complete one. Exits 0 when the file was written, 2 on a usage error or missing report.",
+      "Reads each report, which is a SARIF log from any tool or an ESLint JSON report (plain, or with metadata), and writes one SARIF 2.1.0 file. Runs of the same tool and analysis category (automationDetails.id) are combined, with rule metadata, artifacts and indexes merged and findings and invocations kept; runs whose rules live in tool extensions are kept apart; runs of different tools stay separate runs. Every file path is rewritten relative to the repository root (the workspace root found from the current folder, else the current folder, or --root); a relative path in a report is resolved against its uriBaseId when that is a file: URI, otherwise against that root, URI-encoded, and a path outside the root is an error. ESLint messages that are fatal and have no rule (parse errors) get the rule eslint/parse-error. If any report is missing or unreadable, nothing is written and an older output file is removed, so a partial analysis cannot be uploaded as a complete one. Exits 0 when the file was written, 2 on a usage error or missing report.",
     input: z.object({
       reports: z
         .array(z.string().min(1))
@@ -38,7 +47,7 @@ function mergeCommand() {
         .min(1)
         .optional()
         .describe(
-          "Folder that file paths are made relative to. Default: the workspace root",
+          "Folder that file paths are made relative to, and that relative paths in the reports are taken to be relative to. Default: the workspace root, else the current folder",
         ),
     }),
     positionals: ["reports"],
@@ -55,12 +64,17 @@ function mergeCommand() {
       },
     ],
     errorExitCode: 2,
-    run: ({ reports, output, root }, { cwd }): MergeReport =>
-      mergeReports({
-        inputs: reports.map((r) => resolve(cwd, r)),
-        root: resolve(cwd, root ?? findWorkspace(cwd).root),
+    run: ({ reports, output, root }, { cwd }): MergeReport => {
+      const resolvedRoot = resolve(cwd, root ?? defaultRoot(cwd));
+      return mergeReports({
+        inputs: reports.map((r) => ({
+          file: resolve(cwd, r),
+          baseDir: resolvedRoot,
+        })),
+        root: resolvedRoot,
         output: resolve(cwd, output),
-      }),
+      });
+    },
     render: renderMerge,
   });
 }
@@ -72,7 +86,7 @@ function monorepoMergeCommand() {
     useWhen:
       "Use when a monorepo's packages each lint or scan with their own script (such as check:eslint) and one complete SARIF file is wanted, for example for a single GitHub Code Scanning upload, while the script's pass or fail status is kept.",
     description:
-      "Runs the script in every workspace package that defines it (the workspace root included), with the package manager the repo uses (from package.json packageManager or the lockfile, or --package-manager). Each run is told where to write its report: the script arguments are --script-arg, and %report% stands for that package's report path (default: ESLint's --format=json-with-metadata --output-file=%report%). The reports, SARIF or ESLint JSON, are merged as `sarif merge` does, with paths relative to the workspace root. A script that fails does not stop the others; its status is kept and the command exits with 1. If any package wrote no report, nothing is written, an older output file is removed, and the command exits 1. Exits 0 when every script passed and the file was written, 2 on a usage error.",
+      "Runs the script in every workspace package that defines it (the workspace root only in a repo that is not a workspace, since a root script usually fans out to the packages), with the package manager the repo uses (from package.json packageManager or the lockfile, or --package-manager). Each run is told where to write its report: the script arguments are --script-arg, and %report% stands for that package's report path (default: ESLint's --format=json-with-metadata --output-file=%report%). The reports, SARIF or ESLint JSON, are merged as `sarif merge` does, with paths relative to the workspace root (a relative path in a package's report is relative to that package). A script that fails does not stop the others; its status is kept and the command exits with 1. If any package wrote no report, nothing is written, an older output file is removed, and the command exits 1. Exits 0 when every script passed and the file was written, 2 on a usage error.",
     input: z.object({
       script: z
         .string()

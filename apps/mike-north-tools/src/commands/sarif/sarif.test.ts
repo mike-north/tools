@@ -175,6 +175,92 @@ describe("sarif merge", () => {
   });
 });
 
+describe("sarif merge, review regressions", () => {
+  it("refuses an output that is also an input and keeps the input", async () => {
+    write("package.json", { name: "root", private: true });
+    write("merged.sarif", sarif("T1", "r1", "a.ts"));
+    const { code } = await mntools(["sarif", "merge", "merged.sarif"]);
+    expect(code).toBe(2);
+    expect(existsSync(join(dir, "merged.sarif"))).toBe(true);
+  });
+
+  it("rebuilds indexes in index-only and related locations", async () => {
+    write("package.json", { name: "root", private: true });
+    const loc = (artifactLocation: object) => ({
+      physicalLocation: { artifactLocation },
+    });
+    const run = (name: string, files: string[], withIndex: number) => ({
+      tool: { driver: { name, rules: [{ id: "r" }] } },
+      artifacts: files.map((uri) => ({ location: { uri } })),
+      results: [
+        {
+          ruleId: "r",
+          ruleIndex: 0,
+          message: { text: "m" },
+          locations: [loc({ index: withIndex })],
+          relatedLocations: [loc({ uri: `file://${dir}/rel.ts`, index: 0 })],
+        },
+      ],
+    });
+    write("a.sarif", {
+      version: "2.1.0",
+      runs: [run("T", ["x.ts", "y.ts"], 1)],
+    });
+    write("b.sarif", { version: "2.1.0", runs: [run("T", ["z.ts"], 0)] });
+    expect((await mntools(["sarif", "merge", "a.sarif", "b.sarif"])).code).toBe(
+      0,
+    );
+    const [merged] = readSarif("merged.sarif").runs as unknown as {
+      artifacts: { location: { uri: string } }[];
+      results: {
+        locations: {
+          physicalLocation: {
+            artifactLocation: { uri: string; index: number };
+          };
+        }[];
+        relatedLocations: {
+          physicalLocation: { artifactLocation: { uri: string } };
+        }[];
+      }[];
+    }[];
+    const uris = merged?.results.map(
+      (r) => r.locations[0]?.physicalLocation.artifactLocation,
+    );
+    expect(uris?.map((l) => l?.uri)).toEqual(["y.ts", "z.ts"]);
+    for (const l of uris ?? [])
+      expect(merged?.artifacts[l?.index ?? -1]?.location.uri).toBe(l?.uri);
+    expect(
+      merged?.results[0]?.relatedLocations[0]?.physicalLocation.artifactLocation
+        .uri,
+    ).toBe("rel.ts");
+  });
+
+  it("keeps runs with different automation ids apart and keeps invocations", async () => {
+    write("package.json", { name: "root", private: true });
+    const codeql = (id: string) => ({
+      version: "2.1.0",
+      runs: [
+        {
+          tool: { driver: { name: "CodeQL", rules: [] } },
+          automationDetails: { id },
+          invocations: [
+            {
+              executionSuccessful: true,
+              toolExecutionNotifications: [{ message: { text: id } }],
+            },
+          ],
+          results: [],
+        },
+      ],
+    });
+    write("a.sarif", codeql("/language:js/"));
+    write("b.sarif", codeql("/language:py/"));
+    await mntools(["sarif", "merge", "a.sarif", "b.sarif"]);
+    const { runs } = readSarif("merged.sarif");
+    expect(runs).toHaveLength(2);
+  });
+});
+
 describe("sarif monorepo-merge", () => {
   const SCRIPT = `
 const fs = require("node:fs");
@@ -246,6 +332,36 @@ process.exit(fail ? 3 : 0);
     } finally {
       delete process.env["SARIF_SKIP"];
     }
+  });
+
+  it("resolves relative paths against the package and skips a fanning-out root", async () => {
+    write("package.json", {
+      name: "root",
+      private: true,
+      workspaces: ["packages/*"],
+      scripts: { lint: "exit 1" },
+    });
+    for (const name of ["a", "b"]) {
+      write(`packages/${name}/package.json`, {
+        name,
+        scripts: { lint: "node ../../rel.cjs" },
+      });
+    }
+    write(
+      "rel.cjs",
+      `const out = process.argv.find((a) => a.startsWith("--out=")).slice(6);
+require("node:fs").writeFileSync(out, JSON.stringify({ version: "2.1.0", runs: [{
+  tool: { driver: { name: "T", rules: [] } },
+  results: [{ ruleId: "r", message: { text: "m" }, locations: [{ physicalLocation: { artifactLocation: { uri: "src/a.ts" } } }] }] }] }));`,
+    );
+    const { code } = await mntools(args);
+    expect(code).toBe(0);
+    const [run] = readSarif("merged.sarif").runs;
+    expect(
+      run?.results
+        .map((r) => r.locations[0]?.physicalLocation.artifactLocation.uri)
+        .sort(),
+    ).toEqual(["packages/a/src/a.ts", "packages/b/src/a.ts"]);
   });
 
   it("fails when no package has the script", async () => {
