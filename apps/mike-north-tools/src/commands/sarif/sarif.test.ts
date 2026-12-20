@@ -302,7 +302,7 @@ describe("sarif merge, second review regressions", () => {
     expect((await mntools(["sarif", "merge", "a.sarif"])).code).toBe(0);
     const [run] = first().runs;
     expect(run?.tool.extensions).toHaveLength(1);
-    expect(run?.results[0].rule).toEqual({
+    expect(run?.results[0]?.rule).toEqual({
       id: "js/x",
       index: 0,
       toolComponent: { index: 0 },
@@ -332,9 +332,9 @@ describe("sarif merge, second review regressions", () => {
     });
     expect((await mntools(["sarif", "merge", "a.sarif"])).code).toBe(0);
     const [run] = first().runs;
-    expect(run?.results[0].ruleId).toBe("r1");
+    expect(run?.results[0]?.ruleId).toBe("r1");
     expect(
-      run?.results[0].locations[0].physicalLocation.artifactLocation.uri,
+      run?.results[0]?.locations[0]?.physicalLocation.artifactLocation.uri,
     ).toBe("pkg/dir/a.js");
   });
 
@@ -354,7 +354,7 @@ describe("sarif merge, second review regressions", () => {
       ],
     });
     await mntools(["sarif", "merge", "a.sarif"]);
-    expect(first().runs[0]?.artifacts[1].parentIndex).toBe(0);
+    expect(first().runs[0]?.artifacts[1]?.parentIndex).toBe(0);
   });
 
   it("refuses an output that is a symlink to an input", async () => {
