@@ -1,5 +1,13 @@
 # mike-north-tools
 
+## 0.3.0
+
+### Minor Changes
+
+- acfe225: `mntools npm bootstrap` now watches the registry for each placeholder as soon as it is published, while the next one is still publishing, so the wait no longer adds up per package. Its selector is `--all`, the same as `npm trust ensure` (it replaces `--all-missing-packages`).
+- 7f8319b: Add `mntools layers check` and `mntools layers ensure-syncpack`, which keep workspace packages depending only on lower layers declared in `.package-layers.yml`, and `mntools tsconfig ensure-paths`, which points each package's tsconfig `paths` at the declaration rollups (alpha by default) of the workspace packages it declares as dependencies.
+- 9f684f4: Add `mntools sarif merge` (merges SARIF reports from any tool, or ESLint JSON reports, into one file with paths relative to the repo root) and `mntools sarif monorepo-merge` (runs a script such as `check:eslint` in every workspace package, merges the reports it writes, keeps the script's exit status, and writes nothing if any package's report is missing).
+
 ## 0.2.0
 
 ### Minor Changes
