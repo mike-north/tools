@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readSync } from "node:fs";
 
 /** What `npm claim` needs from npm. Tests swap in a fake. */
@@ -11,9 +11,12 @@ export interface Npm {
    * Published versions, read past npm's cache. Undefined when the registry
    * does not know the package.
    */
-  versions(name: string): readonly string[] | undefined;
-  /** `npm publish` in `dir`, attached to the terminal for 2FA. */
-  publish(dir: string, tag: string): boolean;
+  versions(name: string): Promise<readonly string[] | undefined>;
+  /**
+   * `npm publish` in `dir`, attached to the terminal for 2FA. Asynchronous,
+   * so registry polls for earlier packages can run while it does.
+   */
+  publish(dir: string, tag: string): Promise<boolean>;
   /** Parsed `npm trust list --json`, or an error. */
   trustList(name: string): TrustListResult;
   /** `npm trust list` attached to the terminal, so 2FA can be completed. */
@@ -51,6 +54,28 @@ function npmPrefix(log: (line: string) => void): readonly string[] {
   return ["npx", "--yes", "npm@latest"];
 }
 
+/** Runs a command with no stdin and captures its output, without blocking. */
+function runQuiet(
+  cmd: string,
+  args: readonly string[],
+): Promise<{ status: number | null; stdout: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.resume();
+    child.on("error", () => {
+      resolve({ status: null, stdout });
+    });
+    child.on("close", (status) => {
+      resolve({ status, stdout });
+    });
+  });
+}
+
 /**
  * The real npm. Every call is synchronous, and nothing reads stdin while
  * npm runs, so npm's own prompts (browser login, "Press ENTER", 2FA) get
@@ -82,8 +107,9 @@ export function npmCli(log: (line: string) => void): Npm {
       return result.status === 0 ? result.stdout.trim() : undefined;
     },
     login: () => attached(["login", "--auth-type=web"]),
-    versions(name) {
-      const result = quiet([
+    async versions(name) {
+      const result = await runQuiet(cmd, [
+        ...pre,
         "view",
         name,
         "versions",
@@ -96,7 +122,19 @@ export function npmCli(log: (line: string) => void): Npm {
       return list.filter((v): v is string => typeof v === "string");
     },
     publish: (dir, tag) =>
-      attached(["publish", "--access", "public", "--tag", tag], dir),
+      new Promise((resolve) => {
+        const child = spawn(
+          cmd,
+          [...pre, "publish", "--access", "public", "--tag", tag],
+          { stdio: ["inherit", process.stderr, "inherit"], cwd: dir },
+        );
+        child.on("error", () => {
+          resolve(false);
+        });
+        child.on("close", (code) => {
+          resolve(code === 0);
+        });
+      }),
     trustList(name) {
       const result = quiet(["trust", "list", name, "--json"]);
       if (result.status === 0) {

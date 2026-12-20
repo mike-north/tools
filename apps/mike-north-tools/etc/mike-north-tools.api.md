@@ -22,7 +22,7 @@ export interface LayersEnsureSyncpackInput {
 
 // @public
 export interface NpmBootstrapInput {
-    readonly allMissingPackages?: boolean;
+    readonly all?: boolean;
     readonly dryRun?: boolean;
     readonly packages?: readonly string[];
     readonly tag?: string;

@@ -90,10 +90,10 @@ export function ensureReady(report: TrustEnsureReport): boolean {
   );
 }
 
-export function trustEnsure(
+export async function trustEnsure(
   options: TrustEnsureOptions,
   session: Session,
-): TrustEnsureReport {
+): Promise<TrustEnsureReport> {
   const { npm, log } = session;
   const workspace = findWorkspace(session.cwd);
   const packages = selectPackages(
@@ -117,9 +117,10 @@ export function trustEnsure(
     return listed.configs;
   }
 
-  const results = packages.map((pkg) => {
+  const results: TrustEnsureReport["packages"][number][] = [];
+  for (const pkg of packages) {
     log(`── ${pkg.name}`);
-    const onNpm = isOnNpm(npm, pkg.name);
+    const onNpm = await isOnNpm(npm, pkg.name);
     const repository =
       options.repository ??
       githubRepo(pkg.manifest.repository) ??
@@ -167,8 +168,8 @@ export function trustEnsure(
             detail: "Added, but npm trust list does not show it yet.",
           };
     });
-    return { name: pkg.name, dir: pkg.dir, publishers };
-  });
+    results.push({ name: pkg.name, dir: pkg.dir, publishers });
+  }
   return {
     root: workspace.root,
     npmUser,

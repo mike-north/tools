@@ -8,7 +8,7 @@ import { fakeNpm, session } from "./test-fakes.ts";
 
 const defaults: BootstrapOptions = {
   packages: [],
-  allMissingPackages: true,
+  all: true,
   tag: "development",
   dryRun: false,
   waitMinutes: 10,
@@ -30,12 +30,24 @@ describe("npm bootstrap", () => {
     ]);
   });
 
-  it("needs packages or --all-missing-packages", async () => {
+  it("needs packages or --all", async () => {
     const npm = fakeNpm();
     await expect(
-      bootstrap({ ...defaults, allMissingPackages: false }, session(npm)),
-    ).rejects.toThrow(/Name the packages.*--all-missing-packages/);
+      bootstrap({ ...defaults, all: false }, session(npm)),
+    ).rejects.toThrow(/Name the packages.*--all/);
     expect(npm.calls).toEqual([]);
+  });
+
+  it("starts watching a package while the next one is still publishing", async () => {
+    const npm = fakeNpm({ publishMs: 40 });
+    await bootstrap(defaults, session(npm));
+    const firstPublished = npm.events.indexOf("publish-end app");
+    const secondPublished = npm.events.indexOf("publish-end @acme/lib");
+    expect(firstPublished).toBeGreaterThanOrEqual(0);
+    expect(secondPublished).toBeGreaterThan(firstPublished);
+    expect(npm.events.slice(firstPublished, secondPublished)).toContain(
+      "view app",
+    );
   });
 
   it("uses the given dist-tag", async () => {
@@ -73,13 +85,13 @@ describe("npm bootstrap", () => {
   it("limits to the named packages and rejects unknown ones", async () => {
     const npm = fakeNpm();
     const report = await bootstrap(
-      { ...defaults, packages: ["app"], allMissingPackages: false },
+      { ...defaults, packages: ["app"], all: false },
       session(npm),
     );
     expect(report.packages.map((p) => p.name)).toEqual(["app"]);
     await expect(
       bootstrap(
-        { ...defaults, packages: ["internal"], allMissingPackages: false },
+        { ...defaults, packages: ["internal"], all: false },
         session(npm),
       ),
     ).rejects.toThrow(/Not a public package in this workspace: internal/);
@@ -89,11 +101,11 @@ describe("npm bootstrap", () => {
     const npm = fakeNpm({ lag: 4 });
     const s = session(npm, ["w"]);
     const report = await bootstrap(
-      { ...defaults, packages: ["app"], allMissingPackages: false },
+      { ...defaults, packages: ["app"], all: false },
       s,
     );
     expect(s.questions).toEqual([
-      expect.stringContaining("app is not visible yet"),
+      expect.stringContaining("app not visible yet"),
     ]);
     expect(report.packages[0]?.status).toBe("created");
   });
@@ -102,7 +114,7 @@ describe("npm bootstrap", () => {
     const npm = fakeNpm({ lag: 100 });
     await expect(
       bootstrap(
-        { ...defaults, packages: ["app"], allMissingPackages: false },
+        { ...defaults, packages: ["app"], all: false },
         session(npm, ["q"]),
       ),
     ).rejects.toThrow(/Stopped while waiting for app\. Re-run/);
@@ -116,7 +128,7 @@ describe("npm bootstrap", () => {
         {
           ...defaults,
           packages: ["app"],
-          allMissingPackages: false,
+          all: false,
           waitMinutes: 0.000_01,
         },
         { ...s, sleep: () => new Promise((r) => setTimeout(r, 5)) },
@@ -128,7 +140,7 @@ describe("npm bootstrap", () => {
     const npm = fakeNpm({ publishFails: 1, lag: 1 });
     const s = session(npm, ["w"]);
     const report = await bootstrap(
-      { ...defaults, packages: ["app"], allMissingPackages: false },
+      { ...defaults, packages: ["app"], all: false },
       s,
     );
     expect(s.questions[0]).toContain("Publishing failed");
@@ -139,7 +151,7 @@ describe("npm bootstrap", () => {
   it("retries a failed publish when asked to", async () => {
     const npm = fakeNpm({ publishFails: 1 });
     await bootstrap(
-      { ...defaults, packages: ["app"], allMissingPackages: false },
+      { ...defaults, packages: ["app"], all: false },
       session(npm, ["r"]),
     );
     expect(npm.calls).toHaveLength(2);

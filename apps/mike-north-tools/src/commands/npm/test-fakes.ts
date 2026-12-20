@@ -34,6 +34,8 @@ export function workspace(): string {
 
 export interface FakeNpm extends Npm {
   readonly calls: string[];
+  /** publish-start/publish-end/view events, in order. */
+  readonly events: string[];
   readonly published: Map<string, string>;
   readonly publishers: Map<string, TrustedPublisher[]>;
 }
@@ -47,9 +49,12 @@ export function fakeNpm(
     publishFails?: number;
     trustFails?: boolean;
     otpOnce?: boolean;
+    /** Milliseconds each publish takes, so polls can run meanwhile. */
+    publishMs?: number;
   } = {},
 ): FakeNpm {
   const calls: string[] = [];
+  const events: string[] = [];
   const published = new Map<string, string>();
   const publishers = new Map<string, TrustedPublisher[]>();
   const versions = new Map<string, string[]>(
@@ -59,8 +64,16 @@ export function fakeNpm(
   let lag = options.lag ?? 0;
   let publishFails = options.publishFails ?? 0;
   let otp = options.otpOnce ?? false;
+  function visibleVersions(name: string): string[] | undefined {
+    if (published.has(name) && lag > 0) {
+      lag--;
+      return [STAGE_STUB_VERSION];
+    }
+    return versions.get(name);
+  }
   return {
     calls,
+    events,
     published,
     publishers,
     whoami: () => (loggedIn ? "mike" : undefined),
@@ -70,22 +83,28 @@ export function fakeNpm(
       return true;
     },
     versions(name) {
-      if (published.has(name) && lag > 0) {
-        lag--;
-        return [STAGE_STUB_VERSION];
-      }
-      return versions.get(name);
+      events.push(`view ${name}`);
+      // Real npm answers asynchronously.
+      return new Promise((resolve) => {
+        setImmediate(() => {
+          resolve(visibleVersions(name));
+        });
+      });
     },
-    publish(dir, tag) {
+    async publish(dir, tag) {
       const manifest = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf8"),
       ) as { name: string; version: string };
       calls.push(`publish ${manifest.name}@${manifest.version} ${tag}`);
+      events.push(`publish-start ${manifest.name}`);
       published.set(
         manifest.name,
         readFileSync(join(dir, "README.md"), "utf8"),
       );
       versions.set(manifest.name, [STAGE_STUB_VERSION, manifest.version]);
+      if (options.publishMs !== undefined)
+        await new Promise((r) => setTimeout(r, options.publishMs));
+      events.push(`publish-end ${manifest.name}`);
       if (publishFails > 0) {
         publishFails--;
         return false;
@@ -133,7 +152,7 @@ export function session(
       questions.push(question);
       return answers.shift();
     },
-    sleep: () => Promise.resolve(),
+    sleep: () => new Promise((resolve) => setTimeout(resolve, 1)),
     log: () => undefined,
     pollMs: 1,
     pollsPerRound: 3,
