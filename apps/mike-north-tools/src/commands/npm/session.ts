@@ -74,6 +74,9 @@ export function ensureLoggedIn(session: Session): string {
   return after;
 }
 
+/** Most registry lookups in flight at once. */
+const MAX_LOOKUPS = 6;
+
 /** Waits for just-published packages to appear on the registry. */
 export interface Waiter {
   /**
@@ -106,6 +109,8 @@ export function createWaiter(session: Session): Waiter {
   const appeared: string[] = [];
   let lastError: unknown;
   let background: Promise<void> | undefined;
+  /** When the first package was published; the no-terminal wait counts from here. */
+  let firstWatch: number | undefined;
   const stop = new AbortController();
 
   /**
@@ -114,16 +119,21 @@ export function createWaiter(session: Session): Waiter {
    * the background poll runs, npm may own the terminal.
    */
   async function check(): Promise<void> {
-    await Promise.all(
-      [...pending].map(async (name) => {
-        try {
-          if ((await isOnNpm(session.npm, name)) && pending.delete(name))
-            appeared.push(name);
-        } catch (error) {
-          lastError = error;
-        }
-      }),
-    );
+    const names = [...pending];
+    // A few lookups at a time, so a big monorepo does not start dozens of
+    // npm processes at once and trip the registry's rate limit.
+    for (let i = 0; i < names.length; i += MAX_LOOKUPS) {
+      await Promise.all(
+        names.slice(i, i + MAX_LOOKUPS).map(async (name) => {
+          try {
+            if ((await isOnNpm(session.npm, name)) && pending.delete(name))
+              appeared.push(name);
+          } catch (error) {
+            lastError = error;
+          }
+        }),
+      );
+    }
   }
 
   function report(): void {
@@ -159,6 +169,7 @@ export function createWaiter(session: Session): Waiter {
   return {
     watch(name) {
       pending.add(name);
+      firstWatch ??= Date.now();
       background ??= poll();
     },
     cancel() {
@@ -166,7 +177,7 @@ export function createWaiter(session: Session): Waiter {
     },
     async finish(waitMinutes) {
       stop.abort();
-      const started = Date.now();
+      const started = firstWatch ?? Date.now();
       for (;;) {
         report();
         if (pending.size > 0)

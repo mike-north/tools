@@ -43,7 +43,7 @@ export interface FakeNpm extends Npm {
 export function fakeNpm(
   options: {
     claimed?: string[];
-    /** Polls that see only the staging stub after a publish. */
+    /** Polls, per package, that see only the staging stub after a publish. */
     lag?: number;
     loggedIn?: boolean;
     publishFails?: number;
@@ -65,14 +65,18 @@ export function fakeNpm(
     (options.claimed ?? []).map((n) => [n, ["1.0.0"]]),
   );
   let loggedIn = options.loggedIn ?? true;
-  let lag = options.lag ?? 0;
+  /** Stub-only answers left, per package. */
+  const lag = new Map<string, number>();
   let publishFails = options.publishFails ?? 0;
   let viewErrors = options.viewErrors ?? 0;
   let otp = options.otpOnce ?? false;
   function visibleVersions(name: string): string[] | undefined {
-    if (published.has(name) && lag > 0) {
-      lag--;
-      return [STAGE_STUB_VERSION];
+    if (published.has(name)) {
+      const left = lag.get(name) ?? options.lag ?? 0;
+      if (left > 0) {
+        lag.set(name, left - 1);
+        return [STAGE_STUB_VERSION];
+      }
     }
     return versions.get(name);
   }
