@@ -24,6 +24,8 @@ import { parseArgs } from "node:util";
 
 const PLACEHOLDER_VERSION = "0.0.0-development.0";
 const DIST_TAG = "development";
+/** Placeholder the registry creates while a first publish awaits 2FA. */
+const STAGE_STUB_VERSION = "0.0.0-stage";
 const WORKFLOW = "release.yml";
 const REPO = "mike-north/tools";
 /** `npm trust` needs this npm version or later. */
@@ -106,11 +108,19 @@ if (user === undefined) {
 console.log(`Logged in to npm as ${user}.\n`);
 
 /**
- * Whether the registry serves the package. `--prefer-online` skips npm's
- * cache, which can keep answering 404 for minutes after a first publish.
+ * Whether the registry has a real version of the package. `--prefer-online`
+ * skips npm's cache, which can keep answering 404 for minutes after a first
+ * publish. The registry creates a `0.0.0-stage` stub as soon as a first
+ * publish starts (before 2FA completes), so the stub alone does not count.
  */
 function onNpm(name: string): boolean {
-  return npmQuiet(["view", name, "name", "--prefer-online"]) !== undefined;
+  const out = npmQuiet(["view", name, "versions", "--json", "--prefer-online"]);
+  if (out === undefined) return false;
+  const parsed: unknown = JSON.parse(out);
+  const versions = Array.isArray(parsed) ? parsed : [parsed];
+  return versions.some(
+    (v) => typeof v === "string" && v !== STAGE_STUB_VERSION,
+  );
 }
 
 /** Asks a one-letter question on the terminal. */
