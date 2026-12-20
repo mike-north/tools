@@ -176,11 +176,21 @@ ${OUTPUT_NOTE}
 `;
 }
 
-/** The command reference section of a README. */
-export function renderReference(
+/** The command table of a README: one row per command, linking to its page. */
+export function renderReferenceTable(
   bin: string,
   commands: readonly Command[],
+  link: (command: Command) => string,
 ): string {
   if (commands.length === 0) return "_No commands yet._\n";
-  return `${commands.map((c) => renderCommandMarkdown(bin, c, 3)).join("\n\n")}\n`;
+  const rows = commands.map(
+    (c) =>
+      `| [\`${[bin, ...c.path].join(" ")}\`](${link(c)}) | ${headline(c).replaceAll("|", "\\|")} |`,
+  );
+  return `| Command | What it does |\n| --- | --- |\n${rows.join("\n")}\n`;
+}
+
+/** The reference page for one command. */
+export function renderCommandPage(bin: string, command: Command): string {
+  return `${renderCommandMarkdown(bin, command, 1)}\n`;
 }
