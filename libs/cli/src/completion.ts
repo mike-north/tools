@@ -160,6 +160,18 @@ function valueOptions(nodes: readonly Node[]): ValueOption[] {
   );
 }
 
+function freeOptions(nodes: readonly Node[]): ValueOption[] {
+  return valueOptions(nodes).filter((v) => v.values.length === 0);
+}
+
+/** Case arms that match the nodes whose commands take positional arguments. */
+function positionalArms(nodes: readonly Node[]): string {
+  return nodes
+    .filter((n) => n.positional)
+    .map((n) => `      ${sq(n.key)}) ;;`)
+    .join("\n");
+}
+
 function enumOptions(nodes: readonly Node[]): ValueOption[] {
   return valueOptions(nodes).filter((v) => v.values.length > 0);
 }
@@ -213,6 +225,9 @@ ${enums
       `    ${sq(`${v.key}|${v.name}`)}) COMPREPLY=($(compgen -W ${sq(v.values.join(" "))} -- "$cur")); return;;`,
   )
   .join("\n")}
+${freeOptions(nodes)
+  .map((v) => `    ${sq(`${v.key}|${v.name}`)}) return;;`)
+  .join("\n")}
   esac
   local words
   if [[ "$cur" == -* ]]; then
@@ -231,6 +246,12 @@ ${nodes
     esac
   fi
   COMPREPLY=($(compgen -W "$words" -- "$cur"))
+  if ((\${#COMPREPLY[@]} == 0)); then
+    case "$node" in
+${positionalArms(nodes)}
+      *) compopt +o default 2>/dev/null;;
+    esac
+  fi
 }
 complete -o default -F ${fn} ${bin}
 `;
@@ -238,7 +259,9 @@ complete -o default -F ${fn} ${bin}
 
 function zshScript(bin: string, nodes: readonly Node[]): string {
   const fn = `_${ident(bin)}`;
-  const zsq = (text: string): string => sq(text.replaceAll(":", "\\:"));
+  const esc = (text: string): string => text.replaceAll(":", "\\:");
+  const zsq = (name: string, description: string): string =>
+    sq(`${esc(name)}:${esc(description)}`);
   const enums = enumOptions(nodes);
   return `#compdef ${bin}
 # zsh completion for ${bin}. Load it with: source <(${bin} completion zsh)
@@ -259,7 +282,7 @@ ${walkCases(nodes, "      ")}
 ${enums
   .map(
     (v) =>
-      `      ${sq(`${v.key}|${v.name}`)}) compadd -P "$opt=" -- ${v.values.map(sq).join(" ")}; return;;`,
+      `      ${sq(`${v.key}|${v.name}`)}) compset -P '*='; compadd -- ${v.values.map(sq).join(" ")}; return;;`,
   )
   .join("\n")}
     esac
@@ -272,14 +295,21 @@ ${enums
       `    ${sq(`${v.key}|${v.name}`)}) compadd -- ${v.values.map(sq).join(" ")}; return;;`,
   )
   .join("\n")}
+${freeOptions(nodes)
+  .map((v) => `    ${sq(`${v.key}|${v.name}`)}) _files; return;;`)
+  .join("\n")}
   esac
   local -a items
+  local files=0
+  case "$node" in
+${positionalArms(nodes).replaceAll(") ;;", ") files=1;;")}
+  esac
   if [[ "$cur" == -* ]]; then
     case "$node" in
 ${nodes
   .map(
     (n) =>
-      `      ${sq(n.key)}) items=(${n.options.map((o) => zsq(`${o.name}:${o.description}`)).join(" ")});;`,
+      `      ${sq(n.key)}) items=(${n.options.map((o) => zsq(o.name, o.description)).join(" ")});;`,
   )
   .join("\n")}
     esac
@@ -290,12 +320,12 @@ ${nodes
   .filter((n) => n.children.length > 0)
   .map(
     (n) =>
-      `      ${sq(n.key)}) items=(${n.children.map((c) => zsq(`${c.name}:${c.description}`)).join(" ")});;`,
+      `      ${sq(n.key)}) items=(${n.children.map((c) => zsq(c.name, c.description)).join(" ")});;`,
   )
   .join("\n")}
       *) items=();;
     esac
-    if ((\${#items})); then _describe -t commands 'command' items; else _files; fi
+    if ((\${#items})); then _describe -t commands 'command' items; elif ((files)); then _files; fi
   fi
 }
 if [[ "\${funcstack[1]}" == "${fn}" ]]; then ${fn} "$@"; else compdef ${fn} ${bin}; fi
@@ -304,8 +334,7 @@ if [[ "\${funcstack[1]}" == "${fn}" ]]; then ${fn} "$@"; else compdef ${fn} ${bi
 
 function fishScript(bin: string, nodes: readonly Node[]): string {
   const fn = `__${ident(bin)}_node`;
-  const when = (key: string): string =>
-    `-n ${fq(`test "$(${fn})" = ${fq(key)}`)}`;
+  const when = (key: string): string => `-n ${fq(`test (${fn}) = ${fq(key)}`)}`;
   const lines: string[] = [
     `# fish completion for ${bin}. Load it with: ${bin} completion fish | source`,
     `function ${fn}`,
@@ -349,7 +378,7 @@ function fishScript(bin: string, nodes: readonly Node[]): string {
         flags.push(
           option.values.length > 0
             ? `-x -a ${fq(option.values.join(" "))}`
-            : "-r",
+            : "-r -F",
         );
       }
       lines.push(`complete -c ${bin} ${when(node.key)} ${flags.join(" ")}`);

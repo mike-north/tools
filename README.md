@@ -46,7 +46,7 @@ source <(mntools completion zsh)
 mntools completion fish > ~/.config/fish/completions/mntools.fish
 ```
 
-`completion` is built into `createCli`, so every CLI made with it gets the same command. Positional arguments complete as files.
+`completion` is built into `createCli` rather than declared with `defineCommand`, so every CLI made with it gets the same command and no CLI needs to declare it. Positional arguments complete as files.
 
 ## Commands
 

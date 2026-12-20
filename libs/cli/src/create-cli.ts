@@ -116,9 +116,11 @@ export function createCli(options: CliOptions): Cli {
   const commands = options.commands.flatMap((entry) =>
     isGroup(entry) ? entry.commands : [entry],
   );
-  const seen = new Set<string>(["help", "completion"]);
+  const seen = new Set<string>();
   for (const entry of options.commands) {
     const word = isGroup(entry) ? entry.name : entry.definition.name;
+    if (word === "help" || word === "completion")
+      throw new Error(`Reserved command name: ${word}`);
     if (seen.has(word)) throw new Error(`Duplicate command: ${word}`);
     seen.add(word);
   }
