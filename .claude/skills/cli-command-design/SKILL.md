@@ -20,15 +20,15 @@ A command's name, arguments and flags are its API. Agents pick commands from top
 
 ## Verbs
 
-| Verb              | Means                                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ensure`          | Make a desired state hold. Idempotent. Creates or updates what is missing or wrong; leaves the rest.                        |
-| `add` / `remove`  | Add or remove one member of a collection that can hold several. `add` is idempotent for an identical member.                |
-| `bootstrap`       | Create what does not exist yet, once, so normal workflows can take over (initial publish, first config). Skips what exists. |
-| `list` / `show`   | Read only. `list` for a collection, `show` for one item.                                                                    |
-| `check` / `audit` | Read only. Compare actual against expected; exit non-zero when they differ. `audit` scans many items for problems.          |
-| `sync`            | Make a target match a source of truth, including removals.                                                                  |
-| `init`            | Create project files for a new setup in the current repo.                                                                   |
+| Verb              | Means                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ensure`          | Make a desired state hold. Idempotent. Creates or updates what is missing or wrong; leaves the rest.                                                                                                                                 |
+| `add` / `remove`  | Add or remove one member of a collection that can hold several. `add` is idempotent for an identical member.                                                                                                                         |
+| `bootstrap`       | Create the initial state of something that is empty or missing, once, so normal workflows can take over (the 0.0.0 placeholder of a package not on npm, a first config). Implies a minimal initial state; skips what already exists. |
+| `list` / `show`   | Read only. `list` for a collection, `show` for one item.                                                                                                                                                                             |
+| `check` / `audit` | Read only. Compare actual against expected; exit non-zero when they differ. `audit` scans many items for problems.                                                                                                                   |
+| `sync`            | Make a target match a source of truth, including removals.                                                                                                                                                                           |
+| `init`            | Create project files for a new setup in the current repo.                                                                                                                                                                            |
 
 Avoid verbs that do not say what changes: `setup`, `enable`, `configure`, `manage`, `handle`, `process`, `run`, `do`, `fix` (unless the fix is specific). Avoid verbs that name the mechanism (`publish` for a command whose outcome is "the name is reserved") or a feeling about the act (`claim`). Use `enable` / `disable` only for a true on/off switch with no other state.
 
