@@ -73,6 +73,15 @@ function renderCommandMarkdown(
       options.map(fieldLine).join("\n"),
     );
   }
+  const formats = Object.entries(definition.formats ?? {});
+  if (formats.length > 0) {
+    sections.push(
+      heading(level + 1, "Extra output formats"),
+      formats
+        .map(([name, f]) => `- \`--format ${name}\`: ${f.description}`)
+        .join("\n"),
+    );
+  }
   sections.push(
     heading(level + 1, "Examples"),
     definition.examples
