@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findWorkspace, type Manifest } from "../npm/workspace.ts";
+import { findWorkspace, type Manifest } from "../../workspace/workspace.ts";
 import { escapeData, escapeProperty } from "../skill-audit/output.ts";
 
 export interface FirstStableOptions {

@@ -5,7 +5,7 @@ import {
   selectPackages,
   type Session,
 } from "./session.ts";
-import { findWorkspace, githubRepo } from "./workspace.ts";
+import { findWorkspace, githubRepo } from "../../workspace/workspace.ts";
 
 export interface TrustEnsureOptions {
   readonly packages: readonly string[];
