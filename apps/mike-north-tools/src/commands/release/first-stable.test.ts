@@ -129,6 +129,32 @@ describe("firstStable", () => {
     expect(report.packages[0]?.status).toBe("promoted");
   });
 
+  it("does not flag a stable package that moved to another directory", () => {
+    git("mv", "libs/b", "libs/renamed-b");
+    commit("move");
+    const report = firstStable({ allow: [] }, root);
+    expect(report.packages).toEqual([]);
+    expect(firstStableHolds(report)).toBe(true);
+  });
+
+  it("says there is nothing to compare when the base is this commit", () => {
+    git("checkout", "-q", "main");
+    const report = firstStable({ allow: [] }, root);
+    expect(report.nothingToCompare).toBe(true);
+    expect(renderFirstStable(report)).toContain("Nothing to compare");
+  });
+
+  it("reads a changeset that starts with a byte order mark", () => {
+    mkdirSync(join(root, ".changeset"));
+    writeFileSync(
+      join(root, ".changeset", "bom.md"),
+      '\uFEFF---\n"@x/a": major\n---\n\nbreaking\n',
+    );
+    commit("changeset");
+    const report = firstStable({ allow: [] }, root);
+    expect(firstStableHolds(report)).toBe(false);
+  });
+
   it("explains a missing base", () => {
     expect(() => firstStable({ allow: [], base: "nope" }, root)).toThrow(
       "fetch-depth: 0",

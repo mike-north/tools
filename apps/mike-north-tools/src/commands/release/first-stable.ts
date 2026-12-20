@@ -1,11 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, posix } from "node:path";
-import {
-  findWorkspace,
-  type Manifest,
-  type WorkspacePackage,
-} from "../npm/workspace.ts";
+import { join } from "node:path";
+import { findWorkspace, type Manifest } from "../npm/workspace.ts";
 import { escapeData, escapeProperty } from "../skill-audit/output.ts";
 
 export interface FirstStableOptions {
@@ -38,6 +34,11 @@ interface PackageResult {
 
 export interface FirstStableReport {
   readonly root: string;
+  /**
+   * True when the base commit is HEAD, so nothing was compared (for example
+   * on the default branch with no --base). Pass --base <ref>.
+   */
+  readonly nothingToCompare: boolean;
   /** The ref compared against, and the commit it resolved to. */
   readonly base: { readonly ref: string; readonly commit: string };
   readonly checked: number;
@@ -93,17 +94,33 @@ function resolveBase(
   );
 }
 
-function versionAt(
-  cwd: string,
-  commit: string,
-  pkg: WorkspacePackage,
-): string | null {
-  const text = git(cwd, [
-    "show",
-    `${commit}:${posix.join(pkg.dir.replaceAll("\\", "/"), "package.json")}`,
-  ]);
-  if (text === undefined) return null;
-  return (JSON.parse(text) as Manifest).version ?? null;
+function parseManifest(text: string, where: string): Manifest {
+  try {
+    return JSON.parse(text) as Manifest;
+  } catch {
+    throw new Error(`${where} is not valid JSON.`);
+  }
+}
+
+/** Versions at the base commit, by package name, for every package.json in it. */
+function baseVersions(cwd: string, commit: string): Map<string, string> {
+  const versions = new Map<string, string>();
+  const files = (git(cwd, ["ls-tree", "-r", "--name-only", commit]) ?? "")
+    .split("\n")
+    .filter(
+      (f) =>
+        (f === "package.json" || f.endsWith("/package.json")) &&
+        !f.includes("node_modules/"),
+    );
+  for (const file of files) {
+    const text = git(cwd, ["show", `${commit}:${file}`]);
+    if (text === undefined) continue;
+    const manifest = parseManifest(text, `${file} at ${commit.slice(0, 7)}`);
+    if (manifest.name !== undefined && manifest.version !== undefined) {
+      versions.set(manifest.name, manifest.version);
+    }
+  }
+  return versions;
 }
 
 const CHANGESET_LINE =
@@ -116,7 +133,9 @@ function majorChangesets(root: string): Map<string, string[]> {
   if (!existsSync(folder)) return found;
   for (const file of readdirSync(folder).sort()) {
     if (!file.endsWith(".md") || file === "README.md") continue;
-    const lines = readFileSync(join(folder, file), "utf8").split(/\r?\n/);
+    const lines = readFileSync(join(folder, file), "utf8")
+      .replace(/^\uFEFF/, "")
+      .split(/\r?\n/);
     if (lines[0]?.trim() !== "---") continue;
     for (const line of lines.slice(1)) {
       if (line.trim() === "---") break;
@@ -137,11 +156,13 @@ export function firstStable(
   const pendingMajor = majorChangesets(workspace.root);
   const allowed = new Set(options.allow);
   const results: PackageResult[] = [];
+  const atBase = baseVersions(workspace.root, base.commit);
 
   for (const pkg of workspace.packages) {
     const to = pkg.manifest.version;
     if (to === undefined) continue;
-    const from = versionAt(workspace.root, base.commit, pkg);
+    // By name, so a package that moved folders is not mistaken for a new one.
+    const from = atBase.get(pkg.name) ?? null;
     const toMajor = major(to);
     const fromMajor = major(from ?? undefined);
     const changesets = pendingMajor.get(pkg.name) ?? [];
@@ -163,8 +184,10 @@ export function firstStable(
       changesets,
     });
   }
+  const head = git(workspace.root, ["rev-parse", "HEAD"]);
   return {
     root: workspace.root,
+    nothingToCompare: head === base.commit,
     base,
     checked: workspace.packages.length,
     packages: results,
@@ -194,16 +217,19 @@ export function renderFirstStable(report: FirstStableReport): string {
       `${firstStableHolds({ ...report, packages: [p] }) ? "ok " : "FAIL"} ${p.name} ${describe(p)}`,
   );
   const failed = report.packages.filter((p) => VIOLATIONS.has(p.status));
-  const verdict = firstStableHolds(report)
-    ? `No package goes from 0.x to 1.0 or later since ${report.base.ref} (${String(report.checked)} checked).`
-    : `${String(failed.length)} package${failed.length === 1 ? "" : "s"} would go stable. If that is intended, rerun with ${failed.map((p) => `--allow ${p.name}`).join(" ")}.`;
+  const verdict = report.nothingToCompare
+    ? `Nothing to compare: ${report.base.ref} is this commit. Pass --base <ref> to compare with an earlier commit.`
+    : firstStableHolds(report)
+      ? `No package goes from 0.x to 1.0 or later since ${report.base.ref} (${String(report.checked)} checked).`
+      : `${String(failed.length)} package${failed.length === 1 ? "" : "s"} would go stable. If that is intended, rerun with ${failed.map((p) => `--allow ${p.name}`).join(" ")}.`;
   return [...lines, verdict].join("\n");
 }
 
 export function renderFirstStableGithub(report: FirstStableReport): string {
   const lines = report.packages.map((p) => {
     const level = VIOLATIONS.has(p.status) ? "error" : "notice";
-    const file = `${p.dir === "." ? "" : `${p.dir}/`}package.json`;
+    const dir = p.dir.replaceAll("\\", "/");
+    const file = `${dir === "." ? "" : `${dir}/`}package.json`;
     return `::${level} file=${escapeProperty(file)}::${escapeData(`${p.name} ${describe(p)}`)}`;
   });
   return [...lines, renderFirstStable(report).split("\n").at(-1) ?? ""].join(
