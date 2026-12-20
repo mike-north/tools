@@ -114,7 +114,7 @@ export function monorepoMerge(
       return {
         name: pkg.name,
         dir: pkg.dir,
-        status: result.error === undefined ? result.status : null,
+        status: result.status,
         report,
         reported: existsSync(report),
       };

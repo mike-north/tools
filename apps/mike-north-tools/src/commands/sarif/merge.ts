@@ -155,8 +155,7 @@ function eachArtifactLocation(value: unknown, visit: (l: Location) => void) {
     for (const item of value) eachArtifactLocation(item, visit);
   } else if (isObject(value)) {
     for (const [key, child] of Object.entries(value)) {
-      if (key === "artifactLocation" && isObject(child))
-        visit(child);
+      if (key === "artifactLocation" && isObject(child)) visit(child);
       eachArtifactLocation(child, visit);
     }
   }
