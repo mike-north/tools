@@ -1,7 +1,9 @@
 import { createCli, type Cli } from "@mike-north-tools/cli";
 import { doctorCommand } from "./commands/doctor.ts";
+import { layersCommands } from "./commands/layers/index.ts";
 import { npmCommands } from "./commands/npm/index.ts";
 import { skillAuditCommand } from "./commands/skill-audit/index.ts";
+import { tsconfigCommands } from "./commands/tsconfig/index.ts";
 import { readPackageInfo } from "./package-info.ts";
 
 export const BIN = "mntools";
@@ -14,7 +16,13 @@ export function buildCli(): Cli {
     description:
       "Mike North's development tools: checks and chores shared across his repos and machines.",
     useWhen:
-      "Use when working in one of Mike North's repos and a task matches a command below: checking a skills folder for secrets, making sure workspace packages exist on npm and trust their release workflow, or finding out which installed copy of these tools is running. Prefer these commands over ad hoc scripts; they run the same way locally, in git hooks and in CI.",
-    commands: [doctorCommand(self), npmCommands(), skillAuditCommand()],
+      "Use when working in one of Mike North's repos and a task matches a command below: checking a skills folder for secrets, making sure workspace packages exist on npm and trust their release workflow, keeping package dependencies pointing down declared layers (and syncpack in agreement), pointing each package's tsconfig paths at the declaration rollups of its workspace dependencies, or finding out which installed copy of these tools is running. Prefer these commands over ad hoc scripts; they run the same way locally, in git hooks and in CI.",
+    commands: [
+      doctorCommand(self),
+      layersCommands(),
+      npmCommands(),
+      skillAuditCommand(),
+      tsconfigCommands(),
+    ],
   });
 }

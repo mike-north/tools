@@ -25,6 +25,122 @@
 export type DoctorInput = Record<string, never>;
 
 /**
+ * Input for `mntools layers check`: Check that no package depends on its own layer or a higher one
+ *
+ * @remarks
+ * Use when a workspace is split into layers (low-level packages below higher-level ones) and a new or changed dependency must not point sideways or up, in CI, a git hook, or after editing a package.json.
+ *
+ * Reads the layers from .package-layers.yml and the dependencies each workspace package declares in its package.json (dependencies, devDependencies, peerDependencies, optionalDependencies), and reports every dependency on a package in the same layer or a higher one. Packages in no layer also fail, so a new package cannot escape the rules. Private packages count; the workspace root does not. Read only; it works without syncpack. Exits 0 when every dependency points to a lower layer, 1 when one does not, 2 on a usage error.
+ *
+ * The layers file lists layers lowest first, each with package-name globs:
+ *
+ * layers:
+ *   - name: foundation
+ *     packages: ["\@acme/types", "\@acme/util-*"]
+ *   - name: app
+ *     packages: ["\@acme/app-*"]
+ *
+ * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.
+ *
+ * @example
+ * Checks every workspace package against the layers in .package-layers.yml.
+ * ```sh
+ * mntools layers check
+ * ```
+ *
+ * @example
+ * Uses another layers file, tolerates packages in no layer, and prints JSON.
+ * ```sh
+ * mntools layers check --file docs/layers.yml --allow-unlayered --format json
+ * ```
+ *
+ * @public
+ */
+export interface LayersCheckInput {
+  /**
+   * File that declares the layers, relative to where the command runs
+   *
+   * @remarks
+   * Option `--file`.
+   *
+   * @defaultValue `".package-layers.yml"`
+   */
+  readonly file?: string;
+
+  /**
+   * Report packages in no layer without failing. By default each one fails the check
+   *
+   * @remarks
+   * Option `--allow-unlayered`.
+   *
+   * @defaultValue `false`
+   */
+  readonly allowUnlayered?: boolean;
+}
+
+/**
+ * Input for `mntools layers ensure-syncpack`: Make syncpack ban dependencies on the same layer or a higher one
+ *
+ * @remarks
+ * Use when a workspace declares package layers and syncpack lint should enforce them, after adding a package or changing the layers file.
+ *
+ * Writes into the syncpack config one banned-dependency version group per layer, so `syncpack lint` reports any dependency from a package to its own layer or a higher one. Groups are labeled "package-layers:" and replaced on every run; other groups are kept, and the generated ones go first because syncpack applies the first group that matches. Package names are listed in full, so rerun it when packages are added or the layers file changes. Edits a JSON syncpack config (.syncpackrc.json or .syncpackrc, created if there is none). Do not run `syncpack fix` over banned groups blindly: it deletes the banned dependency from package.json. Exits 0 when the config already holds the groups (or was updated), 1 with --dry-run when it would change, 2 on a usage error.
+ *
+ * The layers file lists layers lowest first, each with package-name globs:
+ *
+ * layers:
+ *   - name: foundation
+ *     packages: ["\@acme/types", "\@acme/util-*"]
+ *   - name: app
+ *     packages: ["\@acme/app-*"]
+ *
+ * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.
+ *
+ * @example
+ * Updates the syncpack config so it bans upward and sideways dependencies for the layers in .package-layers.yml.
+ * ```sh
+ * mntools layers ensure-syncpack
+ * ```
+ *
+ * @example
+ * Reports whether config/syncpack.json is out of date, writing nothing.
+ * ```sh
+ * mntools layers ensure-syncpack --dry-run --syncpack-config config/syncpack.json
+ * ```
+ *
+ * @public
+ */
+export interface LayersEnsureSyncpackInput {
+  /**
+   * File that declares the layers, relative to where the command runs
+   *
+   * @remarks
+   * Option `--file`.
+   *
+   * @defaultValue `".package-layers.yml"`
+   */
+  readonly file?: string;
+
+  /**
+   * Syncpack JSON config to edit. Default: .syncpackrc.json or .syncpackrc, created if neither exists
+   *
+   * @remarks
+   * Option `--syncpack-config`.
+   */
+  readonly syncpackConfig?: string;
+
+  /**
+   * Report what would change; write nothing
+   *
+   * @remarks
+   * Option `--dry-run`.
+   *
+   * @defaultValue `false`
+   */
+  readonly dryRun?: boolean;
+}
+
+/**
  * Input for `mntools npm bootstrap`: Make sure workspace packages exist on npm
  *
  * @remarks
@@ -286,4 +402,82 @@ export interface SkillAuditInput {
    * @defaultValue `"claude-haiku-5-5"`
    */
   readonly transientModel?: string;
+}
+
+/**
+ * Input for `mntools tsconfig ensure-paths`: Make each package's tsconfig resolve its workspace dependencies to their declaration rollup
+ *
+ * @remarks
+ * Use when TypeScript packages in a monorepo should type-check against the alpha (or beta, public) declaration rollup of the workspace packages they depend on, after adding a dependency between workspace packages or changing an API Extractor config.
+ *
+ * For each workspace package with a tsconfig, sets compilerOptions.paths so every workspace package it declares as a dependency (dependencies, devDependencies, peerDependencies, optionalDependencies) maps to that package's declaration rollup for the chosen release tag. The rollup path comes from the dependency's own API Extractor config (dtsRollup, with extends and <projectFolder>, <packageName>, <unscopedPackageName> resolved), so it is wherever API Extractor writes it. Only declared dependencies get a path, so a package cannot import a workspace package it does not depend on, and a package never gets a path for itself. Comments and formatting in the tsconfig are kept. Entries keyed by anything other than a workspace package name are never touched. A path for a workspace package the package does not declare is reported as undeclared and removed only with --prune. A dependency with no rollup configured is an error, never a guess. Exits 0 when every path holds (or was written), 1 when one is wrong, missing, undeclared or an error (with --dry-run, when a write would be needed), 2 on a usage error.
+ *
+ * @example
+ * Points every package's tsconfig paths at the alpha rollups of the workspace packages it depends on.
+ * ```sh
+ * mntools tsconfig ensure-paths
+ * ```
+ *
+ * @example
+ * Reports which paths in each tsconfig.build.json would change to the public rollups, writing nothing.
+ * ```sh
+ * mntools tsconfig ensure-paths --rollup public --tsconfig tsconfig.build.json --dry-run
+ * ```
+ *
+ * @example
+ * Also removes paths for workspace packages a package no longer depends on.
+ * ```sh
+ * mntools tsconfig ensure-paths --prune
+ * ```
+ *
+ * @public
+ */
+export interface TsconfigEnsurePathsInput {
+  /**
+   * tsconfig file to edit in each package, relative to the package. Packages without it are skipped
+   *
+   * @remarks
+   * Option `--tsconfig`.
+   *
+   * @defaultValue `"tsconfig.json"`
+   */
+  readonly tsconfig?: string;
+
+  /**
+   * Which declaration rollup to point at, as API Extractor names them: alpha, beta, public or untrimmed
+   *
+   * @remarks
+   * Option `--rollup`.
+   *
+   * @defaultValue `"alpha"`
+   */
+  readonly rollup?: "alpha" | "beta" | "public" | "untrimmed";
+
+  /**
+   * API Extractor config file, relative to each package. Default: config/api-extractor.json, then api-extractor.json
+   *
+   * @remarks
+   * Option `--api-extractor-config`.
+   */
+  readonly apiExtractorConfig?: string;
+
+  /**
+   * Also remove paths for workspace packages the package does not declare as dependencies
+   *
+   * @remarks
+   * Option `--prune`.
+   *
+   * @defaultValue `false`
+   */
+  readonly prune?: boolean;
+
+  /**
+   * Report what would change; write nothing
+   *
+   * @remarks
+   * Option `--dry-run`.
+   *
+   * @defaultValue `false`
+   */
+  readonly dryRun?: boolean;
 }

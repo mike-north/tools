@@ -12,7 +12,7 @@ import {
   findWorkspace,
   githubRepo,
   type WorkspacePackage,
-} from "./workspace.ts";
+} from "../../workspace/workspace.ts";
 
 /** The version a bootstrap publishes. Real releases sort above it. */
 export const PLACEHOLDER_VERSION = "0.0.0-development.0";

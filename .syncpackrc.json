@@ -2,6 +2,20 @@
   "$schema": "./node_modules/syncpack/schema.json",
   "versionGroups": [
     {
+      "label": "package-layers: libraries may depend only on lower layers",
+      "packages": ["@mike-north-tools/cli"],
+      "dependencies": ["@mike-north-tools/cli", "mike-north-tools"],
+      "dependencyTypes": ["!local"],
+      "isBanned": true
+    },
+    {
+      "label": "package-layers: applications may depend only on lower layers",
+      "packages": ["mike-north-tools"],
+      "dependencies": ["mike-north-tools"],
+      "dependencyTypes": ["!local"],
+      "isBanned": true
+    },
+    {
       "label": "Workspace packages use workspace:*",
       "dependencies": ["$LOCAL"],
       "dependencyTypes": ["!local"],

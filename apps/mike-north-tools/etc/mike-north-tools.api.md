@@ -8,6 +8,19 @@
 export type DoctorInput = Record<string, never>;
 
 // @public
+export interface LayersCheckInput {
+    readonly allowUnlayered?: boolean;
+    readonly file?: string;
+}
+
+// @public
+export interface LayersEnsureSyncpackInput {
+    readonly dryRun?: boolean;
+    readonly file?: string;
+    readonly syncpackConfig?: string;
+}
+
+// @public
 export interface NpmBootstrapInput {
     readonly allMissingPackages?: boolean;
     readonly dryRun?: boolean;
@@ -35,6 +48,15 @@ export interface SkillAuditInput {
     readonly patternsRef?: string;
     readonly transient?: boolean;
     readonly transientModel?: string;
+}
+
+// @public
+export interface TsconfigEnsurePathsInput {
+    readonly apiExtractorConfig?: string;
+    readonly dryRun?: boolean;
+    readonly prune?: boolean;
+    readonly rollup?: "alpha" | "beta" | "public" | "untrimmed";
+    readonly tsconfig?: string;
 }
 
 ```
