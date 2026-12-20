@@ -3,9 +3,6 @@
   "workspaces": {
     "apps/*": {
       "entry": ["scripts/*.ts"]
-    },
-    ".": {
-      "entry": ["scripts/*.ts"]
     }
   }
 }
