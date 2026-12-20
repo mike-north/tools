@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "MikeNorthToolsTsMonorepoCi",
+  "title": "ts-monorepo-ci",
+  "description": "Add a local GitHub Action that sets up pnpm, Node.js, the Nx cache and installs dependencies.",
+  "type": "object",
+  "properties": {
+    "directory": {
+      "type": "string",
+      "description": "Where to write the action, relative to the workspace root.",
+      "default": ".github/actions/setup-ts-monorepo"
+    }
+  },
+  "additionalProperties": false
+}

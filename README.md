@@ -46,6 +46,14 @@ Every command is declared with `defineCommand` from `@mike-north-tools/cli`, whi
 
 <!-- commands:end -->
 
+## Generators
+
+`mike-north-tools` is also an Nx plugin: `nx g mike-north-tools:<generator>` writes files into an Nx workspace, and `nx list mike-north-tools` lists them. Generators are idempotent and each directory they write gets a `.generated.json` recording the generator and the `mike-north-tools` version that wrote it, so the original output can be reproduced from that version.
+
+| Generator        | What it does                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `ts-monorepo-ci` | Writes a local composite GitHub Action (pnpm, Node.js, Nx cache, install) to `.github/actions/setup-ts-monorepo`. `--directory` moves it. |
+
 ## Development
 
 Node 22.18+ (type stripping) and pnpm. `pnpm dev <args>` runs the CLI from source.

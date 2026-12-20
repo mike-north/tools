@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "name": "mike-north-tools",
+  "version": "0.1.0",
+  "generators": {
+    "ts-monorepo-ci": {
+      "factory": "./dist/generators/ts-monorepo-ci.mjs",
+      "schema": "./dist/generators/ts-monorepo-ci/schema.json",
+      "description": "Add a local GitHub Action that sets up pnpm, Node.js, the Nx cache and installs dependencies. Use when a TypeScript monorepo needs its CI setup steps, or to bring a repo's copy up to this version."
+    }
+  }
+}
