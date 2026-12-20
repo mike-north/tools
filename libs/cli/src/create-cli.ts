@@ -1,4 +1,9 @@
-import { Command as Commander, CommanderError, Option } from "commander";
+import {
+  Argument,
+  Command as Commander,
+  CommanderError,
+  Option,
+} from "commander";
 import type { z } from "zod";
 import {
   requireUseWhen,
@@ -14,6 +19,11 @@ import {
   renderCommandPage,
   renderReferenceTable,
 } from "./docs.ts";
+import {
+  COMPLETION_SHELLS,
+  renderCompletion,
+  type CompletionShell,
+} from "./completion.ts";
 import { chooseFormat, formatData, formatNames } from "./format.ts";
 import { renderInputTypes } from "./input-types.ts";
 import { coerce } from "./schema-fields.ts";
@@ -109,6 +119,8 @@ export function createCli(options: CliOptions): Cli {
   const seen = new Set<string>();
   for (const entry of options.commands) {
     const word = isGroup(entry) ? entry.name : entry.definition.name;
+    if (word === "help" || word === "completion")
+      throw new Error(`Reserved command name: ${word}`);
     if (seen.has(word)) throw new Error(`Duplicate command: ${word}`);
     seen.add(word);
   }
@@ -154,6 +166,26 @@ export function createCli(options: CliOptions): Cli {
       .exitOverride()
       .configureOutput({ writeOut: out.stdout, writeErr: out.stderr })
       .showSuggestionAfterError();
+
+    program
+      .command("completion")
+      .summary("Print a shell completion script")
+      .description(
+        `Print a tab-completion script for bash, zsh or fish, generated from the commands, groups and options of ${bin}.`,
+      )
+      .addArgument(
+        new Argument("<shell>", "Shell to complete for").choices(
+          COMPLETION_SHELLS,
+        ),
+      )
+      .addHelpText(
+        "after",
+        `\nExamples:\n  $ source <(${bin} completion bash)\n      Completes ${bin} in the current bash session. Add it to ~/.bashrc to keep it.\n  $ source <(${bin} completion zsh)\n      Completes ${bin} in the current zsh session, after compinit. Add it to ~/.zshrc to keep it.\n  $ ${bin} completion fish | source\n      Completes ${bin} in the current fish session. Save it to ~/.config/fish/completions/${bin}.fish to keep it.`,
+      )
+      .action((shell: CompletionShell) => {
+        out.stdout(renderCompletion(bin, shell, options.commands));
+        parsed = { kind: "done", code: 0 };
+      });
 
     const parents = new Map<string, Commander>();
     for (const group of [...groups].sort(
