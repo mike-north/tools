@@ -1,5 +1,12 @@
 # @mike-north-tools/cli
 
+## 0.2.0
+
+### Minor Changes
+
+- cbfb09d: Add `mike-north-tools npm bootstrap` (publishes a placeholder for workspace packages that are not on npm, waits until the registry serves them) and `mike-north-tools npm trust ensure` (adds a GitHub Actions trusted publisher per workflow file, beside any existing ones). `@mike-north-tools/cli` gains `defineCommandGroup` for nested subcommands (`bin <group> <command>`).
+- d682d20: Add `mntools completion <bash|zsh|fish>`, which prints a tab-completion script for commands, nested groups, options and enum values. `createCli` generates it from the command definitions, so every command completes without extra work, and reserves `completion` and `help` as top-level command names. A CLI built with `createCli` that already has a top-level command or group with either name must rename it.
+
 ## 0.1.0
 
 ### Minor Changes
