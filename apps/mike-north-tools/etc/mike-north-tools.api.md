@@ -37,4 +37,9 @@ export interface SkillAuditInput {
     readonly transientModel?: string;
 }
 
+// @public
+export interface StandardsCheckInput {
+    readonly root?: string;
+}
+
 ```

@@ -233,6 +233,9 @@ importers:
       '@mike-north-tools/cli':
         specifier: workspace:*
         version: link:../../libs/cli
+      '@mike-north/standards-doctor':
+        specifier: link:/Users/mnorth/.herdr/worktrees/project-standards/doctor-library/libs/doctor
+        version: link:../../../../project-standards/doctor-library/libs/doctor
       is-agentic-tui:
         specifier: ^0.2.0
         version: 0.2.0

@@ -287,3 +287,35 @@ export interface SkillAuditInput {
    */
   readonly transientModel?: string;
 }
+
+/**
+ * Input for `mike-north-tools standards check`: Check a project against shared standards
+ *
+ * @remarks
+ * Use when checking a repository for drift from the shared project standards, locally or in CI.
+ *
+ * Checks the repository against shared project standards without changing it. The default root is the enclosing Git repository, or the nearest package when outside Git. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.
+ *
+ * @example
+ * Checks the current repository and prints findings.
+ * ```sh
+ * mike-north-tools standards check
+ * ```
+ *
+ * @example
+ * Checks another project and prints a SARIF log.
+ * ```sh
+ * mike-north-tools standards check --root ../project --format sarif
+ * ```
+ *
+ * @public
+ */
+export interface StandardsCheckInput {
+  /**
+   * Repository root; defaults to the enclosing Git repository or nearest package
+   *
+   * @remarks
+   * Option `--root`.
+   */
+  readonly root?: string;
+}

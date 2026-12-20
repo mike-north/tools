@@ -43,10 +43,13 @@ Every command is declared with `defineCommand` from `@mike-north-tools/cli`, whi
 | [`mike-north-tools npm bootstrap`](docs/commands/npm/bootstrap.md)       | Make sure workspace packages exist on npm. Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing. |
 | [`mike-north-tools npm trust ensure`](docs/commands/npm/trust/ensure.md) | Make sure packages trust a CI workflow to publish them. Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.                                |
 | [`mike-north-tools skill-audit`](docs/commands/skill-audit.md)           | Scan a skills folder for secrets before it is committed. Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.                     |
+| [`mike-north-tools standards check`](docs/commands/standards/check.md)   | Check a project against shared standards. Use when checking a repository for drift from the shared project standards, locally or in CI.                                                                                                                |
 
 <!-- commands:end -->
 
 ## Development
+
+The standards-doctor dependency in the CLI package currently uses a local link while the library is unpublished. Replace that dependency specifier with a published version before release; build the linked library before running the CLI.
 
 Node 22.18+ (type stripping) and pnpm. `pnpm dev <args>` runs the CLI from source.
 
