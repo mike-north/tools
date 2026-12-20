@@ -32,7 +32,8 @@ function toolsVersion(): string {
 
 function validDirectory(directory: string): boolean {
   return (
-    directory !== "" &&
+    directory.replace(/^(\.\/)+/, "").replace(/\/+$/, "") !== "" &&
+    directory !== "." &&
     !directory.startsWith("/") &&
     !directory.split(/[\\/]/).includes("..")
   );
@@ -86,6 +87,8 @@ export default function tsMonorepoCi(
     generated.set(name, hash(content));
   }
   for (const [name, old] of Object.entries(previousHashes)) {
+    // The record is repo content; only plain file names inside the directory.
+    if (!/^[\w.-]+$/.test(name) || name === "." || name === "..") continue;
     if (generated.has(name) || old === undefined) continue;
     const path = joinPathFragments(directory, name);
     if (!tree.exists(path)) continue;

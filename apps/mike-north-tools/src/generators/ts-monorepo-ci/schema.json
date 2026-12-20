@@ -10,7 +10,7 @@
       "description": "Where to write the action, relative to the workspace root.",
       "default": ".github/actions/setup-ts-monorepo",
       "minLength": 1,
-      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+      "pattern": "^(?!/)(?!\\.?/*$)(?!.*(^|/)\\.\\.(/|$)).+$"
     },
     "force": {
       "type": "boolean",

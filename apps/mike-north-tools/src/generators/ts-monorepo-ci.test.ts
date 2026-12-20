@@ -87,7 +87,7 @@ describe("ts-monorepo-ci generator", () => {
 
   it("rejects a directory that is empty, absolute or escapes the workspace", () => {
     const tree = createTreeWithEmptyWorkspace();
-    for (const directory of ["", "/x", "../x", "a/../../x"]) {
+    for (const directory of ["", ".", "./", "/x", "../x", "a/../../x"]) {
       expect(() => {
         tsMonorepoCi(tree, { directory });
       }).toThrow(/directory/);
