@@ -29,10 +29,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm changeset version
+          # `pnpm release` builds, then publishes. Building only when there is
+          # something to publish keeps the common run (opening the version PR) cheap.
           publish-script: pnpm release
           pr-title: Release packages
           commit-message: Release packages
