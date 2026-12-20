@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@microsoft/eslint-formatter-sarif": "^3.1.0",
     "@mike-north-tools/cli": "workspace:*",
     "is-agentic-tui": "^0.2.0",
     "jsonc-parser": "^3.3.1",
