@@ -2,6 +2,12 @@ import type { Command } from "./define-command.ts";
 import { commandLine } from "./shell.ts";
 import type { FieldSpec } from "./types.ts";
 
+/** Summary and "Use when" text: what a command list shows, like a skill description. */
+export function headline(command: Command): string {
+  const { summary, useWhen } = command.definition;
+  return `${summary.trim().replace(/\.$/, "")}. ${useWhen.trim()}`;
+}
+
 function valueHint(field: FieldSpec): string {
   const base =
     field.kind === "enum" ? (field.choices ?? []).join("|") : field.key;
@@ -57,6 +63,7 @@ function renderCommandMarkdown(
   const options = fields.filter((f) => !f.positional);
   const sections = [
     heading(level, `\`${bin} ${definition.name}\``),
+    headline(command),
     definition.description,
     heading(level + 1, "Usage"),
     `\`\`\`sh\n${usageLine(bin, command)}\n\`\`\``,
@@ -101,7 +108,7 @@ export function renderCommandSkill(bin: string, command: Command): string {
   const { definition } = command;
   const notes = definition.agentNotes ?? [];
   const parts = [
-    `---\nname: ${bin}-${definition.name}\ndescription: ${definition.summary}\n---`,
+    `---\nname: ${bin}-${definition.name}\ndescription: ${headline(command)}\n---`,
     renderCommandMarkdown(bin, command, 1),
     `## Output\n\n${OUTPUT_NOTE}`,
   ];
@@ -114,19 +121,22 @@ export function renderCommandSkill(bin: string, command: Command): string {
 export function renderCliSkill(
   bin: string,
   description: string,
+  useWhen: string,
   commands: readonly Command[],
 ): string {
   const list = commands
-    .map((c) => `- \`${bin} ${c.definition.name}\`: ${c.definition.summary}`)
+    .map((c) => `- \`${bin} ${c.definition.name}\`: ${headline(c)}`)
     .join("\n");
   return `---
 name: ${bin}
-description: ${description}
+description: ${description} ${useWhen}
 ---
 
 # \`${bin}\`
 
 ${description}
+
+${useWhen}
 
 ## Commands
 

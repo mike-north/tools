@@ -25,6 +25,7 @@ export interface CliOptions {
     readonly commands: readonly Command[];
     readonly description: string;
     readonly name: string;
+    readonly useWhen: string;
     // (undocumented)
     readonly version: string;
 }
@@ -65,6 +66,7 @@ export interface CommandDefinition<S extends InputSchema, T> {
     // (undocumented)
     run(input: z.output<S>, context: CommandContext): T | Promise<T>;
     readonly summary: string;
+    readonly useWhen: string;
 }
 
 // @public (undocumented)
