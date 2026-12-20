@@ -7,11 +7,11 @@ import {
   renderCommandSkill,
   renderReference,
 } from "./docs.ts";
-import { defaultFormat, formatData } from "./format.ts";
+import { chooseFormat, formatData, formatNames } from "./format.ts";
 import { renderInputTypes } from "./input-types.ts";
 import { coerce } from "./schema-fields.ts";
 import { commandLine } from "./shell.ts";
-import { OUTPUT_FORMATS, type OutputFormat } from "./types.ts";
+import type { CustomFormat } from "./types.ts";
 
 /** @public */
 export interface CliOptions {
@@ -54,7 +54,7 @@ type Parsed =
   | {
       readonly kind: "invoke";
       readonly command: Command;
-      readonly format: OutputFormat;
+      readonly format: string;
       readonly result: z.ZodSafeParseResult<Record<string, unknown>>;
     };
 
@@ -86,6 +86,7 @@ export function createCli(options: CliOptions): Cli {
   function parse(
     argv: readonly string[],
     isAgent: boolean,
+    env: Readonly<Record<string, string | undefined>>,
     out: Output,
   ): Parsed {
     if (argv.length === 1 && argv[0] === "--skill") {
@@ -132,8 +133,8 @@ export function createCli(options: CliOptions): Cli {
         .addOption(
           new Option(
             "--format <format>",
-            `Output format (default: ${defaultFormat(isAgent)})`,
-          ).choices(OUTPUT_FORMATS),
+            `Output format (default: ${chooseFormat(undefined, definition.formats, env, isAgent)})`,
+          ).choices(formatNames(definition.formats)),
         )
         .option(
           "--skill",
@@ -166,9 +167,12 @@ export function createCli(options: CliOptions): Cli {
           parsed = {
             kind: "invoke",
             command,
-            format:
-              (opts["format"] as OutputFormat | undefined) ??
-              defaultFormat(isAgent),
+            format: chooseFormat(
+              opts["format"] as string | undefined,
+              definition.formats,
+              env,
+              isAgent,
+            ),
             result: definition.input.safeParse(raw),
           };
         });
@@ -191,14 +195,18 @@ export function createCli(options: CliOptions): Cli {
 
   function writeError(
     out: Output,
-    format: OutputFormat,
+    format: string,
     message: string,
     details?: unknown,
+    custom?: CustomFormat<unknown>,
   ): void {
-    if (format === "human") {
-      out.stderr(`${bin}: ${message}\n`);
-    } else {
+    if (format === "json" || format === "toon") {
       out.stderr(formatData({ error: { message, details } }, format, String));
+    } else if (custom?.renderError !== undefined) {
+      const text = custom.renderError(message);
+      out.stderr(text.endsWith("\n") ? text : `${text}\n`);
+    } else {
+      out.stderr(`${bin}: ${message}\n`);
     }
   }
 
@@ -207,16 +215,18 @@ export function createCli(options: CliOptions): Cli {
     commands,
 
     async run(argv, context) {
-      const parsed = parse(argv, context.isAgent, context);
+      const parsed = parse(argv, context.isAgent, context.env, context);
       if (parsed.kind === "done") return parsed.code;
       const { command, format, result } = parsed;
       const { definition } = command;
+      const custom = definition.formats?.[format];
       if (!result.success) {
         writeError(
           context,
           format,
           `invalid arguments for '${definition.name}':\n${issuesText(result.error.issues)}`,
           result.error.issues,
+          custom,
         );
         return USAGE_ERROR;
       }
@@ -225,16 +235,28 @@ export function createCli(options: CliOptions): Cli {
           cwd: context.cwd,
           env: context.env,
           format,
+          log: (line) => {
+            context.stderr(line.endsWith("\n") ? line : `${line}\n`);
+          },
         });
-        context.stdout(formatData(data, format, (d) => definition.render(d)));
+        context.stdout(
+          formatData(
+            data,
+            format,
+            (d) => definition.render(d),
+            definition.formats,
+          ),
+        );
         return definition.exitCode?.(data) ?? 0;
       } catch (error) {
         writeError(
           context,
           format,
           error instanceof Error ? error.message : String(error),
+          undefined,
+          custom,
         );
-        return 1;
+        return definition.errorExitCode ?? 1;
       }
     },
 
@@ -262,6 +284,7 @@ export function createCli(options: CliOptions): Cli {
           const parsed = parse(
             [command.definition.name, ...example.args],
             false,
+            {},
             {
               stdout: sink,
               stderr: sink,

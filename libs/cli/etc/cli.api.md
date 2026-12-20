@@ -43,17 +43,19 @@ export interface CommandContext {
     readonly cwd: string;
     // (undocumented)
     readonly env: Readonly<Record<string, string | undefined>>;
-    // (undocumented)
-    readonly format: OutputFormat;
+    readonly format: string;
+    readonly log: (line: string) => void;
 }
 
 // @public (undocumented)
 export interface CommandDefinition<S extends InputSchema, T> {
     readonly agentNotes?: readonly string[];
     readonly description: string;
+    readonly errorExitCode?: number;
     // (undocumented)
     readonly examples: Examples;
     exitCode?(data: T): number;
+    readonly formats?: Readonly<Record<string, CustomFormat<T>>>;
     readonly input: S;
     readonly name: string;
     // (undocumented)
@@ -67,6 +69,15 @@ export interface CommandDefinition<S extends InputSchema, T> {
 
 // @public (undocumented)
 export function createCli(options: CliOptions): Cli;
+
+// @public
+export interface CustomFormat<T> {
+    readonly description: string;
+    isDefault?(env: Readonly<Record<string, string | undefined>>): boolean;
+    // (undocumented)
+    render(data: T): string;
+    renderError?(message: string): string;
+}
 
 // @public
 export function defineCommand<S extends InputSchema, T>(definition: CommandDefinition<S, T>): Command;

@@ -200,3 +200,91 @@ describe("inputTypes", () => {
     expect(out).toContain(" * @public");
   });
 });
+
+describe("custom formats and errors", () => {
+  const check = defineCommand({
+    name: "check",
+    summary: "Check something",
+    description: "Checks something and reports problems.",
+    input: z.object({
+      fail: z.boolean().default(false).describe("Throw instead of checking"),
+    }),
+    examples: [
+      { args: [], description: "Checks." },
+      { args: ["--format", "ci"], description: "Checks, for CI." },
+    ],
+    errorExitCode: 2,
+    formats: {
+      ci: {
+        description: "One line per problem, for CI logs.",
+        render: (data: { problems: string[] }) =>
+          data.problems.map((p) => `!! ${p}`).join("\n"),
+        renderError: (message) => `!! error: ${message}`,
+        isDefault: (env) => env["CI"] === "true",
+      },
+    },
+    run({ fail }, { log }) {
+      if (fail) throw new Error("boom");
+      log("checking");
+      return { problems: ["a"] };
+    },
+    render: (data) => data.problems.join("\n"),
+    exitCode: (data) => (data.problems.length > 0 ? 1 : 0),
+  });
+  const ciCli = createCli({
+    name: "t",
+    version: "1.0.0",
+    description: "Test CLI",
+    commands: [check],
+  });
+
+  async function runCi(argv: string[], env: Record<string, string> = {}) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await ciCli.run(argv, {
+      cwd: "/",
+      env,
+      isAgent: true,
+      stdout: (t) => out.push(t),
+      stderr: (t) => err.push(t),
+    });
+    return { code, out: out.join(""), err: err.join("") };
+  }
+
+  it("renders a custom format and logs to stderr", async () => {
+    expect(await runCi(["check", "--format", "ci"])).toEqual({
+      code: 1,
+      out: "!! a\n",
+      err: "checking\n",
+    });
+  });
+
+  it("lets a custom format claim the default over TOON", async () => {
+    expect((await runCi(["check"], { CI: "true" })).out).toBe("!! a\n");
+    expect((await runCi(["check"])).out).toContain("problems[1]: a");
+  });
+
+  it("uses the command's error exit code and error renderer", async () => {
+    expect(await runCi(["check", "--fail", "--format", "ci"])).toMatchObject({
+      code: 2,
+      err: "!! error: boom\n",
+    });
+  });
+
+  it("documents custom formats", () => {
+    expect(ciCli.reference()).toContain(
+      "- `--format ci`: One line per problem, for CI logs.",
+    );
+  });
+
+  it("rejects a custom format that shadows a built-in one", () => {
+    expect(() =>
+      defineCommand({
+        ...check.definition,
+        formats: {
+          json: { description: "x", render: () => "" },
+        },
+      }),
+    ).toThrow("not a built-in format");
+  });
+});

@@ -21,3 +21,89 @@
  * @public
  */
 export type DoctorInput = Record<string, never>;
+
+/**
+ * Input for `mike-north-tools skill-audit`: Scan a skills folder for secrets before it is committed
+ *
+ * @remarks
+ * Scans every file under a skills folder (default .claude/skills) for secrets, with rules from mazen160/secrets-patterns-db fetched at a pinned commit and cached per user, never written to the repo. Findings name the file, line and rule, never the matched text. Binary files, files over 512 KB, .git and node_modules are skipped. With --transient, also asks a model to flag task lists, dated status and other transient wording in the Markdown; those are warnings only. Exits 0 when clean, 1 when a possible secret is found, 2 on a usage or runtime error, including when the rules cannot be fetched.
+ *
+ * @example
+ * Scans .claude/skills with the high-confidence rules at the pinned commit.
+ * ```sh
+ * mike-north-tools skill-audit
+ * ```
+ *
+ * @example
+ * Scans ./skills with medium- and high-confidence rules and prints JSON.
+ * ```sh
+ * mike-north-tools skill-audit skills --min-confidence medium --format json
+ * ```
+ *
+ * @example
+ * Also flags transient content with a model, and prints GitHub workflow annotations.
+ * ```sh
+ * mike-north-tools skill-audit --transient --format github
+ * ```
+ *
+ * @public
+ */
+export interface SkillAuditInput {
+  /**
+   * Folder to audit. If it does not exist, the audit passes.
+   *
+   * @remarks
+   * Positional argument 1.
+   *
+   * @defaultValue `".claude/skills"`
+   */
+  readonly path?: string;
+
+  /**
+   * Commit of mazen160/secrets-patterns-db to fetch the rules from
+   *
+   * @remarks
+   * Option `--patterns-ref`.
+   *
+   * @defaultValue `"24984df1a3f78475132ed183cebce4452b601161"`
+   */
+  readonly patternsRef?: string;
+
+  /**
+   * Local rules-stable.yml to use instead of fetching (offline, tests)
+   *
+   * @remarks
+   * Option `--patterns-file`.
+   */
+  readonly patternsFile?: string;
+
+  /**
+   * Lowest rule confidence to use
+   *
+   * @remarks
+   * Option `--min-confidence`.
+   *
+   * @defaultValue `"high"`
+   */
+  readonly minConfidence?: "low" | "medium" | "high";
+
+  /**
+   * Also warn about transient content in skill Markdown, using a model. Sends skill text to the Anthropic API; needs ANTHROPIC_API_KEY
+   *
+   * @remarks
+   * Option `--transient`.
+   *
+   * @defaultValue `false`
+   */
+  readonly transient?: boolean;
+
+  /**
+   * Model for the transient check
+   *
+   * @remarks
+   * Option `--transient-model`.
+   *
+   * @defaultValue `"claude-haiku-5-5"`
+   */
+  readonly transientModel?: string;
+}

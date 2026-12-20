@@ -1,5 +1,10 @@
 import { describeFields } from "./schema-fields.ts";
-import type { CommandDefinition, FieldSpec, InputSchema } from "./types.ts";
+import {
+  OUTPUT_FORMATS,
+  type CommandDefinition,
+  type FieldSpec,
+  type InputSchema,
+} from "./types.ts";
 
 /**
  * A command after its definition has been checked.
@@ -44,6 +49,14 @@ export function defineCommand<S extends InputSchema, T>(
       example.description,
     );
   });
+  for (const [format, spec] of Object.entries(definition.formats ?? {})) {
+    if (!NAME.test(format) || (OUTPUT_FORMATS as string[]).includes(format)) {
+      throw new Error(
+        `Command '${name}': format '${format}' must be kebab case and not a built-in format.`,
+      );
+    }
+    requireText(name, `format '${format}' description`, spec.description);
+  }
   const fields = describeFields(
     name,
     definition.input,

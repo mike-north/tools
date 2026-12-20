@@ -38,7 +38,31 @@ export type ReleaseTag = "public" | "beta" | "alpha";
 export interface CommandContext {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly format: OutputFormat;
+  /** The output format in use: a built-in one or one of the command's `formats`. */
+  readonly format: string;
+  /**
+   * Writes a progress or status line to stderr, so that stdout stays the
+   * result alone in every format.
+   */
+  readonly log: (line: string) => void;
+}
+
+/**
+ * An output format that one command adds beside `human`, `json` and `toon`.
+ *
+ * @public
+ */
+export interface CustomFormat<T> {
+  /** One line, shown in `--help` and `--skill`. */
+  readonly description: string;
+  render(data: T): string;
+  /** Renders a failure in this format. Defaults to the human error line. */
+  renderError?(message: string): string;
+  /**
+   * Makes this format the default when it returns true, e.g. in a CI
+   * environment. An explicit `--format` always wins.
+   */
+  isDefault?(env: Readonly<Record<string, string | undefined>>): boolean;
 }
 
 /** @public */
@@ -69,6 +93,10 @@ export interface CommandDefinition<S extends InputSchema, T> {
   render(data: T): string;
   /** Exit code for a result. Defaults to 0. */
   exitCode?(data: T): number;
+  /** Exit code when `run` throws. Defaults to 1. */
+  readonly errorExitCode?: number;
+  /** Output formats this command adds, by name (kebab case). */
+  readonly formats?: Readonly<Record<string, CustomFormat<T>>>;
 }
 
 /** @public */
