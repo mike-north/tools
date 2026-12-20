@@ -35,15 +35,15 @@ Every command is declared with `defineCommand` from `@mike-north-tools/cli`, whi
 
 ## Shell completion
 
-`mike-north-tools completion <bash|zsh|fish>` prints a completion script for commands, nested groups, options and enum values. It is generated from the command definitions, so a new command completes with no extra work.
+`mntools completion <bash|zsh|fish>` prints a completion script for commands, nested groups, options and enum values. It is generated from the command definitions, so a new command completes with no extra work.
 
 ```sh
 # bash: add to ~/.bashrc
-source <(mike-north-tools completion bash)
+source <(mntools completion bash)
 # zsh: add to ~/.zshrc, after compinit
-source <(mike-north-tools completion zsh)
+source <(mntools completion zsh)
 # fish: save once
-mike-north-tools completion fish > ~/.config/fish/completions/mike-north-tools.fish
+mntools completion fish > ~/.config/fish/completions/mntools.fish
 ```
 
 `completion` is built into `createCli`, so every CLI made with it gets the same command. Positional arguments complete as files.
