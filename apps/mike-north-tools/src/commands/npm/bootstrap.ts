@@ -146,6 +146,10 @@ export async function bootstrap(
   } catch (error) {
     // Stop polling, or the process would keep running after the error.
     waiter.cancel();
+    if (published.length > 0)
+      log(
+        `Published before stopping: ${published.join(", ")}. Re-run to continue; finished steps are skipped.`,
+      );
     throw error;
   }
   if (published.length > 0) {

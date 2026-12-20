@@ -58,20 +58,24 @@ function npmPrefix(log: (line: string) => void): readonly string[] {
 function runQuiet(
   cmd: string,
   args: readonly string[],
-): Promise<{ status: number | null; stdout: string }> {
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
+    let stderr = "";
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
       stdout += chunk;
     });
-    child.stderr.resume();
-    child.on("error", () => {
-      resolve({ status: null, stdout });
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => {
+      resolve({ status: null, stdout, stderr: error.message });
     });
     child.on("close", (status) => {
-      resolve({ status, stdout });
+      resolve({ status, stdout, stderr });
     });
   });
 }
@@ -119,7 +123,14 @@ export function npmCli(log: (line: string) => void): Npm {
         "--json",
         "--prefer-online",
       ]);
-      if (result.status !== 0) return undefined;
+      if (result.status !== 0) {
+        // Only "no such package" means the name is free. Anything else
+        // (network, auth, rate limit) must not look like a missing package.
+        if (/E404|404 Not Found/.test(result.stderr)) return undefined;
+        throw new Error(
+          `npm view ${name} failed: ${result.stderr.trim() || `exit ${String(result.status)}`}`,
+        );
+      }
       const parsed: unknown = JSON.parse(result.stdout || "[]");
       const list = Array.isArray(parsed) ? parsed : [parsed];
       return list.filter((v): v is string => typeof v === "string");

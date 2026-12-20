@@ -109,8 +109,8 @@ export function createWaiter(session: Session): Waiter {
   const appeared: string[] = [];
   let lastError: unknown;
   let background: Promise<void> | undefined;
-  /** When the first package was published; the no-terminal wait counts from here. */
-  let firstWatch: number | undefined;
+  /** When the latest package was published; the no-terminal wait counts from here. */
+  let lastWatch = Date.now();
   const stop = new AbortController();
 
   /**
@@ -128,6 +128,7 @@ export function createWaiter(session: Session): Waiter {
           try {
             if ((await isOnNpm(session.npm, name)) && pending.delete(name))
               appeared.push(name);
+            lastError = undefined;
           } catch (error) {
             lastError = error;
           }
@@ -169,7 +170,7 @@ export function createWaiter(session: Session): Waiter {
   return {
     watch(name) {
       pending.add(name);
-      firstWatch ??= Date.now();
+      lastWatch = Date.now();
       background ??= poll();
     },
     cancel() {
@@ -177,7 +178,9 @@ export function createWaiter(session: Session): Waiter {
     },
     async finish(waitMinutes) {
       stop.abort();
-      const started = firstWatch ?? Date.now();
+      // Let an in-flight background lookup settle, so only one runs at a time.
+      await background;
+      const started = lastWatch;
       for (;;) {
         report();
         if (pending.size > 0)
