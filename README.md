@@ -61,6 +61,14 @@ Source runs through the `@mike-north-tools/source` export condition, so workspac
 
 ## Releasing
 
-Once per new public package, run `pnpm setup-npm` on a machine where you can sign in to npm. It logs in if needed, publishes a `0.0.0-development.0` placeholder (dist-tag `development`) for packages not yet on npm, adds the `mike-north/tools` → `release.yml` trusted publisher, and verifies it. Only npm's browser login and 2FA prompts need you. `pnpm setup-npm --check` reports status without changing anything.
+This repo uses its own CLI for npm setup, so there is no separate script to keep in step. `pnpm mntools` runs the built `mntools` bin, so run `pnpm build` first. Once per new public package, on a machine where you can sign in to npm:
+
+```sh
+pnpm build
+pnpm mntools npm bootstrap --all-missing-packages
+pnpm mntools npm trust ensure --all
+```
+
+`bootstrap` publishes a `0.0.0-development.0` placeholder for packages not on npm yet, and `trust ensure` adds the trusted publisher for `release.yml` in this repository. Add `--dry-run` to either to see what would change. Only npm's browser login and 2FA prompts need you.
 
 Add a changeset with `pnpm changeset`. On `main`, the release workflow opens a version PR; merging it publishes to npm with trusted publishing (OIDC, no token) and provenance.
