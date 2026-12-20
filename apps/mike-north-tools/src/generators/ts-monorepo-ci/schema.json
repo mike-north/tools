@@ -8,7 +8,14 @@
     "directory": {
       "type": "string",
       "description": "Where to write the action, relative to the workspace root.",
-      "default": ".github/actions/setup-ts-monorepo"
+      "default": ".github/actions/setup-ts-monorepo",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+    },
+    "force": {
+      "type": "boolean",
+      "description": "Overwrite files that were edited since they were generated.",
+      "default": false
     }
   },
   "additionalProperties": false

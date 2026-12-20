@@ -52,5 +52,13 @@
   "devDependencies": {
     "prettier": "^3.10.3"
   },
-  "generators": "./generators.json"
+  "generators": "./generators.json",
+  "peerDependencies": {
+    "nx": "^24.1.1"
+  },
+  "peerDependenciesMeta": {
+    "nx": {
+      "optional": true
+    }
+  }
 }

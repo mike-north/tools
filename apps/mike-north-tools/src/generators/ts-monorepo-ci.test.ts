@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createTreeWithEmptyWorkspace } from "@nx/devkit/testing";
@@ -54,5 +55,42 @@ describe("ts-monorepo-ci generator", () => {
     const uses = [...action.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
     expect(uses.length).toBeGreaterThan(0);
     for (const ref of uses) expect(ref).toMatch(/@[0-9a-f]{40}$/);
+  });
+
+  it("leaves an edited file alone unless forced, and keeps updating the rest", () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tsMonorepoCi(tree, {});
+    const path = `${DEFAULT_DIRECTORY}/install.sh`;
+    tree.write(path, "# mine\n");
+    tsMonorepoCi(tree, {});
+    expect(tree.read(path, "utf8")).toBe("# mine\n");
+    tsMonorepoCi(tree, { force: true });
+    expect(tree.read(path, "utf8")).toBe(
+      readFileSync(join(FILES, "install.sh"), "utf8"),
+    );
+  });
+
+  it("removes a file an earlier run wrote that is no longer a template", () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tsMonorepoCi(tree, {});
+    const recordPath = `${DEFAULT_DIRECTORY}/${RECORD_FILE}`;
+    const record = JSON.parse(tree.read(recordPath, "utf8") ?? "") as {
+      files: Record<string, string>;
+    };
+    const old = "echo old\n";
+    tree.write(`${DEFAULT_DIRECTORY}/old.sh`, old);
+    record.files["old.sh"] = createHash("sha256").update(old).digest("hex");
+    tree.write(recordPath, JSON.stringify(record));
+    tsMonorepoCi(tree, {});
+    expect(tree.exists(`${DEFAULT_DIRECTORY}/old.sh`)).toBe(false);
+  });
+
+  it("rejects a directory that is empty, absolute or escapes the workspace", () => {
+    const tree = createTreeWithEmptyWorkspace();
+    for (const directory of ["", "/x", "../x", "a/../../x"]) {
+      expect(() => {
+        tsMonorepoCi(tree, { directory });
+      }).toThrow(/directory/);
+    }
   });
 });
