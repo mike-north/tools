@@ -49,7 +49,7 @@ Every command is declared with `defineCommand` from `@mike-north-tools/cli`, whi
 
 ## Development
 
-The standards-doctor dependency in the CLI package currently uses a local link while the library is unpublished. Replace that dependency specifier with a published version before release; build the linked library before running the CLI.
+The CLI currently links to a local build of `@mike-north/standards-doctor`. Build the linked library before building or checking the CLI locally. For CI, publish the library with its compiled entry points, replace the CLI's `link:` dependency with the published version, and regenerate `pnpm-lock.yaml` with `pnpm install`. CI installs from that lockfile in a clean checkout.
 
 Node 22.18+ (type stripping) and pnpm. `pnpm dev <args>` runs the CLI from source.
 

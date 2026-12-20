@@ -9,22 +9,18 @@ import {
   defineCommandGroup,
   type CommandGroup,
 } from "@mike-north-tools/cli";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { z } from "zod";
 
-/** A Git root defines the repo boundary; a package root supports projects without Git. */
-function detectRoot(cwd: string): string {
-  let nearestPackage: string | undefined;
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, ".git"))) return dir;
-    if (nearestPackage === undefined && existsSync(join(dir, "package.json")))
-      nearestPackage = dir;
-    if (dirname(dir) === dir) break;
-  }
-  if (nearestPackage === undefined)
-    throw new Error(`No repository or package.json found above ${cwd}.`);
-  return nearestPackage;
+/** Keep project-controlled text from changing the layout of terminal diagnostics. */
+function quoteDiagnostic(message: string): string {
+  return message.replace(
+    /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu,
+    (char) =>
+      char === "\n" || char === "\r" || char === "\t"
+        ? JSON.stringify(char).slice(1, -1)
+        : `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }
 
 /** Groups standards operations under their shared subject. */
@@ -40,15 +36,13 @@ export function standardsCommands(): CommandGroup {
         useWhen:
           "Use when checking a repository for drift from the shared project standards, locally or in CI.",
         description:
-          "Checks the repository against shared project standards without changing it. The default root is the enclosing Git repository, or the nearest package when outside Git. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.",
+          "Checks the project against shared standards without changing it. Run from the project root or pass --root. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.",
         input: z.object({
           root: z
             .string()
             .min(1)
             .optional()
-            .describe(
-              "Repository root; defaults to the enclosing Git repository or nearest package",
-            ),
+            .describe("Project root (defaults to the current directory)"),
         }),
         examples: [
           {
@@ -68,8 +62,21 @@ export function standardsCommands(): CommandGroup {
               JSON.stringify(report.log, null, 2),
           },
         },
-        run: ({ root }, { cwd }) =>
-          runDoctor(root === undefined ? detectRoot(cwd) : resolve(cwd, root)),
+        run: ({ root }, { cwd, format }) => {
+          try {
+            // Match the standalone bin and let the library inspect an explicit absolute root.
+            return runDoctor(resolve(cwd, root ?? "."));
+          } catch (error) {
+            // JSON and TOON carry structured diagnostics through their own encoders.
+            if (
+              format === "json" ||
+              format === "toon" ||
+              !(error instanceof Error)
+            )
+              throw error;
+            throw new Error(quoteDiagnostic(error.message), { cause: error });
+          }
+        },
         render: (report: DoctorReport) => formatText(report.results),
         exitCode: (report: DoctorReport) => (report.failed ? 1 : 0),
       }),

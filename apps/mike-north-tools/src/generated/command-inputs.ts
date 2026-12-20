@@ -294,7 +294,7 @@ export interface SkillAuditInput {
  * @remarks
  * Use when checking a repository for drift from the shared project standards, locally or in CI.
  *
- * Checks the repository against shared project standards without changing it. The default root is the enclosing Git repository, or the nearest package when outside Git. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.
+ * Checks the project against shared standards without changing it. Run from the project root or pass --root. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.
  *
  * @example
  * Checks the current repository and prints findings.
@@ -312,7 +312,7 @@ export interface SkillAuditInput {
  */
 export interface StandardsCheckInput {
   /**
-   * Repository root; defaults to the enclosing Git repository or nearest package
+   * Project root (defaults to the current directory)
    *
    * @remarks
    * Option `--root`.
