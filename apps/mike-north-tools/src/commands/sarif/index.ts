@@ -11,7 +11,7 @@ import {
   PACKAGE_MANAGERS,
   type MonorepoMergeReport,
 } from "./monorepo.ts";
-import { findWorkspace } from "../npm/workspace.ts";
+import { findWorkspace } from "../../workspace/workspace.ts";
 
 /** The workspace root, or the current folder where there is no package.json. */
 function defaultRoot(cwd: string): string {

@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { workspace } from "./test-fakes.ts";
+import { workspace } from "../commands/npm/test-fakes.ts";
 import { findWorkspace, githubRepo } from "./workspace.ts";
 
 describe("findWorkspace", () => {

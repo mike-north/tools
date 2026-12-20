@@ -2,7 +2,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
-/** The parts of a package.json that `npm claim` reads. */
+/** The parts of a package.json that the workspace commands read. */
 export interface Manifest {
   readonly name?: string;
   readonly version?: string;
@@ -10,6 +10,10 @@ export interface Manifest {
   readonly description?: string;
   readonly license?: string;
   readonly repository?: string | { readonly url?: string };
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
   readonly workspaces?: string[] | { readonly packages?: string[] };
 }
 
@@ -24,11 +28,10 @@ export interface Workspace {
   readonly root: string;
   /** The root package.json, private or not; empty when there is none. */
   readonly rootManifest: Manifest;
-  /**
-   * Public packages: every package without `"private": true`, or every
-   * package with `includePrivate`.
-   */
+  /** Public packages: every package without `"private": true`. */
   readonly packages: readonly WorkspacePackage[];
+  /** Every package with a name, private or not, root included. */
+  readonly allPackages: readonly WorkspacePackage[];
 }
 
 function readManifest(dir: string): Manifest | undefined {
@@ -61,14 +64,11 @@ function workspaceGlobs(dir: string): string[] | undefined {
  * workspace globs, or else the nearest package.json, as a one-package
  * workspace.
  */
-export function findWorkspace(
-  cwd: string,
-  options: { readonly includePrivate?: boolean } = {},
-): Workspace {
+export function findWorkspace(cwd: string): Workspace {
   let nearestPackage: string | undefined;
   for (let dir = resolve(cwd); ; dir = dirname(dir)) {
     const globs = workspaceGlobs(dir);
-    if (globs !== undefined) return loadWorkspace(dir, globs, options);
+    if (globs !== undefined) return loadWorkspace(dir, globs);
     if (nearestPackage === undefined && existsSync(join(dir, "package.json")))
       nearestPackage = dir;
     if (dirname(dir) === dir) break;
@@ -76,14 +76,10 @@ export function findWorkspace(
   if (nearestPackage === undefined) {
     throw new Error(`No package.json in ${cwd} or any folder above it.`);
   }
-  return loadWorkspace(nearestPackage, [], options);
+  return loadWorkspace(nearestPackage, []);
 }
 
-function loadWorkspace(
-  root: string,
-  globs: readonly string[],
-  options: { readonly includePrivate?: boolean },
-): Workspace {
+function loadWorkspace(root: string, globs: readonly string[]): Workspace {
   const include = globs.filter((g) => !g.startsWith("!"));
   const exclude = new Set(
     globs
@@ -96,21 +92,22 @@ function loadWorkspace(
       .filter((d) => !exclude.has(d))
       .sort(),
   ];
-  const packages: WorkspacePackage[] = [];
+  const allPackages: WorkspacePackage[] = [];
   for (const dir of dirs) {
     const manifest = readManifest(join(root, dir));
-    if (
-      manifest?.name === undefined ||
-      (manifest.private === true && options.includePrivate !== true)
-    )
-      continue;
-    packages.push({
+    if (manifest?.name === undefined) continue;
+    allPackages.push({
       name: manifest.name,
       dir: relative(root, join(root, dir)) || ".",
       manifest,
     });
   }
-  return { root, rootManifest: readManifest(root) ?? {}, packages };
+  return {
+    root,
+    rootManifest: readManifest(root) ?? {},
+    packages: allPackages.filter((p) => p.manifest.private !== true),
+    allPackages,
+  };
 }
 
 /**

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { findWorkspace } from "../npm/workspace.ts";
+import { findWorkspace } from "../../workspace/workspace.ts";
 import { mergeReports, type MergeReport } from "./merge.ts";
 
 export const PACKAGE_MANAGERS = ["pnpm", "npm", "yarn", "bun"] as const;
@@ -63,7 +63,7 @@ export function monorepoMerge(
   cwd: string,
   log: (line: string) => void,
 ): MonorepoMergeReport {
-  const workspace = findWorkspace(cwd, { includePrivate: true });
+  const workspace = findWorkspace(cwd);
   const { root } = workspace;
   const packageManager =
     options.packageManager ??
@@ -71,8 +71,8 @@ export function monorepoMerge(
       root,
       (workspace.rootManifest as { packageManager?: string }).packageManager,
     );
-  const members = workspace.packages.filter((p) => p.dir !== ".");
-  const targets = (members.length > 0 ? members : workspace.packages).filter(
+  const members = workspace.allPackages.filter((p) => p.dir !== ".");
+  const targets = (members.length > 0 ? members : workspace.allPackages).filter(
     (p) =>
       typeof (p.manifest as { scripts?: Record<string, string> }).scripts?.[
         options.script

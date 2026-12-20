@@ -1,5 +1,5 @@
 import type { Npm } from "./npm-cli.ts";
-import type { WorkspacePackage } from "./workspace.ts";
+import type { WorkspacePackage } from "../../workspace/workspace.ts";
 
 /**
  * The registry creates this version as soon as a first publish starts,

@@ -45,6 +45,7 @@
     "@microsoft/eslint-formatter-sarif": "^3.1.0",
     "@mike-north-tools/cli": "workspace:*",
     "is-agentic-tui": "^0.2.0",
+    "jsonc-parser": "^3.3.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
