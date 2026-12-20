@@ -130,17 +130,27 @@ export async function bootstrap(
   // watched from the moment it is published, while the next is published.
   const waiter = createWaiter(session);
   const published: string[] = [];
-  for (const pkg of packages) {
-    log(`── ${pkg.name}`);
-    if (status.get(pkg.name) === "exists") {
-      log("  on npm: already");
-    } else if (options.dryRun) {
-      log("  on npm: no (--dry-run: nothing published)");
-    } else {
-      await publishPlaceholder(pkg);
-      waiter.watch(pkg.name);
-      published.push(pkg.name);
+  try {
+    for (const pkg of packages) {
+      log(`── ${pkg.name}`);
+      if (status.get(pkg.name) === "exists") {
+        log("  on npm: already");
+      } else if (options.dryRun) {
+        log("  on npm: no (--dry-run: nothing published)");
+      } else {
+        await publishPlaceholder(pkg);
+        waiter.watch(pkg.name);
+        published.push(pkg.name);
+      }
     }
+  } catch (error) {
+    // Stop polling, or the process would keep running after the error.
+    waiter.cancel();
+    if (published.length > 0)
+      log(
+        `Published before stopping: ${published.join(", ")}. Re-run to continue; finished steps are skipped.`,
+      );
+    throw error;
   }
   if (published.length > 0) {
     await waiter.finish(options.waitMinutes);

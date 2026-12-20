@@ -50,6 +50,30 @@ describe("npm bootstrap", () => {
     );
   });
 
+  it("stops polling when a later publish fails", async () => {
+    // lag keeps the first package invisible, so only cancelling ends the poll.
+    const npm = fakeNpm({
+      lag: Number.POSITIVE_INFINITY,
+      failFrom: "@acme/lib",
+    });
+    await expect(bootstrap(defaults, session(npm, ["q"]))).rejects.toThrow(
+      /Publishing the @acme\/lib placeholder failed/,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    const views = npm.events.filter((e) => e === "view app").length;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(npm.events.filter((e) => e === "view app")).toHaveLength(views);
+  });
+
+  it("treats a failed registry lookup as not visible yet", async () => {
+    const npm = fakeNpm({ viewErrors: 2 });
+    const report = await bootstrap(
+      { ...defaults, all: false, packages: ["app"] },
+      session(npm),
+    );
+    expect(report.packages[0]?.status).toBe("created");
+  });
+
   it("uses the given dist-tag", async () => {
     const npm = fakeNpm({ claimed: ["app"] });
     await bootstrap({ ...defaults, tag: "next" }, session(npm));

@@ -43,7 +43,7 @@ export interface FakeNpm extends Npm {
 export function fakeNpm(
   options: {
     claimed?: string[];
-    /** Polls that see only the staging stub after a publish. */
+    /** Polls, per package, that see only the staging stub after a publish. */
     lag?: number;
     loggedIn?: boolean;
     publishFails?: number;
@@ -51,6 +51,10 @@ export function fakeNpm(
     otpOnce?: boolean;
     /** Milliseconds each publish takes, so polls can run meanwhile. */
     publishMs?: number;
+    /** The package whose publish fails and every one after it. */
+    failFrom?: string;
+    /** Registry lookups that throw before they work. */
+    viewErrors?: number;
   } = {},
 ): FakeNpm {
   const calls: string[] = [];
@@ -61,13 +65,18 @@ export function fakeNpm(
     (options.claimed ?? []).map((n) => [n, ["1.0.0"]]),
   );
   let loggedIn = options.loggedIn ?? true;
-  let lag = options.lag ?? 0;
+  /** Stub-only answers left, per package. */
+  const lag = new Map<string, number>();
   let publishFails = options.publishFails ?? 0;
+  let viewErrors = options.viewErrors ?? 0;
   let otp = options.otpOnce ?? false;
   function visibleVersions(name: string): string[] | undefined {
-    if (published.has(name) && lag > 0) {
-      lag--;
-      return [STAGE_STUB_VERSION];
+    if (published.has(name)) {
+      const left = lag.get(name) ?? options.lag ?? 0;
+      if (left > 0) {
+        lag.set(name, left - 1);
+        return [STAGE_STUB_VERSION];
+      }
     }
     return versions.get(name);
   }
@@ -84,6 +93,10 @@ export function fakeNpm(
     },
     versions(name) {
       events.push(`view ${name}`);
+      if (viewErrors > 0 && published.size > 0) {
+        viewErrors--;
+        return Promise.reject(new Error("registry returned garbage"));
+      }
       // Real npm answers asynchronously.
       return new Promise((resolve) => {
         setImmediate(() => {
@@ -105,6 +118,7 @@ export function fakeNpm(
       if (options.publishMs !== undefined)
         await new Promise((r) => setTimeout(r, options.publishMs));
       events.push(`publish-end ${manifest.name}`);
+      if (options.failFrom === manifest.name) return false;
       if (publishFails > 0) {
         publishFails--;
         return false;

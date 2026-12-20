@@ -74,6 +74,9 @@ export function ensureLoggedIn(session: Session): string {
   return after;
 }
 
+/** Most registry lookups in flight at once. */
+const MAX_LOOKUPS = 6;
+
 /** Waits for just-published packages to appear on the registry. */
 export interface Waiter {
   /**
@@ -88,6 +91,8 @@ export interface Waiter {
    * npm no longer owns the terminal.
    */
   finish(waitMinutes: number): Promise<void>;
+  /** Stops background polling. Call on any path that skips `finish`. */
+  cancel(): void;
 }
 
 /**
@@ -100,51 +105,91 @@ export function createWaiter(session: Session): Waiter {
   const pollMs = session.pollMs ?? 10_000;
   const polls = session.pollsPerRound ?? 12;
   const pending = new Set<string>();
+  /** Visible since the last time they were reported. */
+  const appeared: string[] = [];
+  let lastError: unknown;
   let background: Promise<void> | undefined;
+  /** When the latest package was published; the no-terminal wait counts from here. */
+  let lastWatch = Date.now();
   const stop = new AbortController();
 
+  /**
+   * Looks for every pending package. A failed lookup counts as "not visible
+   * yet" and is reported only if the wait runs out. It does not log: while
+   * the background poll runs, npm may own the terminal.
+   */
   async function check(): Promise<void> {
-    await Promise.all(
-      [...pending].map(async (name) => {
-        if (await isOnNpm(session.npm, name)) {
-          if (pending.delete(name)) session.log(`  ${name} is on npm`);
-        }
-      }),
-    );
+    const names = [...pending];
+    // A few lookups at a time, so a big monorepo does not start dozens of
+    // npm processes at once and trip the registry's rate limit.
+    for (let i = 0; i < names.length; i += MAX_LOOKUPS) {
+      await Promise.all(
+        names.slice(i, i + MAX_LOOKUPS).map(async (name) => {
+          try {
+            if ((await isOnNpm(session.npm, name)) && pending.delete(name))
+              appeared.push(name);
+            lastError = undefined;
+          } catch (error) {
+            lastError = error;
+          }
+        }),
+      );
+    }
+  }
+
+  function report(): void {
+    for (const name of appeared.splice(0)) session.log(`  ${name} is on npm`);
   }
 
   async function poll(): Promise<void> {
-    while (pending.size > 0 && !stop.signal.aborted) {
-      // Checking first, then sleeping, so a package that is already
-      // visible is noticed at once. `finish` aborts the sleep.
-      // A failed poll is not fatal here; `finish` polls again and reports.
-      await check().catch(() => undefined);
-      if (pending.size === 0) return;
-      try {
-        await session.sleep(pollMs, stop.signal);
-      } catch {
-        return;
+    try {
+      while (pending.size > 0 && !stop.signal.aborted) {
+        // Checking first, then sleeping, so a package that is already
+        // visible is noticed at once. Aborting cancels the sleep.
+        await check();
+        if (pending.size === 0) return;
+        try {
+          await session.sleep(pollMs, stop.signal);
+        } catch {
+          return;
+        }
       }
+    } finally {
+      background = undefined;
     }
+  }
+
+  function failure(message: string): Error {
+    const cause =
+      lastError instanceof Error
+        ? ` Last registry error: ${lastError.message}`
+        : "";
+    return new Error(`${message}${cause}`);
   }
 
   return {
     watch(name) {
       pending.add(name);
-      background ??= poll().finally(() => {
-        background = undefined;
-      });
+      lastWatch = Date.now();
+      background ??= poll();
+    },
+    cancel() {
+      stop.abort();
     },
     async finish(waitMinutes) {
       stop.abort();
-      const started = Date.now();
+      // Let an in-flight background lookup settle, so only one runs at a time.
+      await background;
+      const started = lastWatch;
       for (;;) {
+        report();
         if (pending.size > 0)
           session.log(
             `  waiting for ${[...pending].join(", ")} to appear on the registry…`,
           );
         for (let i = 0; i < polls; i++) {
           await check();
+          report();
           if (pending.size === 0) return;
           await session.sleep(pollMs);
         }
@@ -155,14 +200,14 @@ export function createWaiter(session: Session): Waiter {
           ["w", "q"],
         );
         if (choice === "q")
-          throw new Error(
+          throw failure(
             `Stopped while waiting for ${left}. Re-run to continue; finished steps are skipped.`,
           );
         if (
           choice === undefined &&
           Date.now() - started >= waitMinutes * 60_000
         ) {
-          throw new Error(
+          throw failure(
             `${left} still not visible on npm after ${String(waitMinutes)} minutes. Re-run to continue; finished steps are skipped.`,
           );
         }
