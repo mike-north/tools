@@ -472,3 +472,98 @@ describe("command groups", () => {
     expect(nested.checkExamples()).toEqual([]);
   });
 });
+
+describe("completion", () => {
+  const nested = createCli({
+    name: "t",
+    version: "1.0.0",
+    description: "Test CLI",
+    useWhen: "Use when testing.",
+    commands: [
+      greet,
+      defineCommandGroup({
+        name: "pkg",
+        summary: "Work with packages",
+        description: "Package commands.",
+        commands: [
+          defineCommandGroup({
+            name: "trust",
+            summary: "Trust it",
+            description: "Trust commands.",
+            commands: [
+              defineCommand({
+                name: "ensure",
+                summary: "Ensure trust",
+                useWhen: "Use when trusting.",
+                description: "Ensures trust.",
+                input: z.object({
+                  provider: z
+                    .enum(["github", "gitlab"])
+                    .default("github")
+                    .describe("Provider"),
+                }),
+                examples: [
+                  { args: [], description: "Default." },
+                  { args: ["--provider", "gitlab"], description: "GitLab." },
+                ],
+                run: () => ({}),
+                render: () => "",
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+
+  async function script(shell: string) {
+    const out: string[] = [];
+    const code = await nested.run(["completion", shell], {
+      cwd: "/",
+      env: {},
+      isAgent: false,
+      stdout: (t) => out.push(t),
+      stderr: () => undefined,
+    });
+    return { code, out: out.join("") };
+  }
+
+  it.each(["bash", "zsh", "fish"])(
+    "covers nested commands, options and enum values for %s",
+    async (shell) => {
+      const { code, out } = await script(shell);
+      expect(code).toBe(0);
+      for (const word of [
+        "greet",
+        "pkg",
+        "trust",
+        "ensure",
+        "provider",
+        "times",
+        "shout",
+        "github",
+        "gitlab",
+      ]) {
+        expect(out).toContain(word);
+      }
+    },
+  );
+
+  it("rejects an unknown shell with a usage error", async () => {
+    expect((await script("powershell")).code).toBe(2);
+  });
+
+  it("reserves the completion command name", () => {
+    expect(() =>
+      createCli({
+        name: "t",
+        version: "1.0.0",
+        description: "x",
+        useWhen: "Use when x.",
+        commands: [
+          { ...greet, definition: { ...greet.definition, name: "completion" } },
+        ],
+      }),
+    ).toThrow(/Duplicate command: completion/);
+  });
+});
