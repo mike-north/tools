@@ -41,6 +41,12 @@ export interface NpmTrustEnsureInput {
 }
 
 // @public
+export interface ReleaseCheckFirstStableInput {
+    readonly allow?: readonly string[];
+    readonly base?: string;
+}
+
+// @public
 export interface SkillAuditInput {
     readonly minConfidence?: "low" | "medium" | "high";
     readonly path?: string;

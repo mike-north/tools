@@ -20,6 +20,9 @@ jobs:
         node: ["22.18", "24"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the first-stable check can reach its base commit.
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -28,3 +31,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check
+      # Fails when a change would take a package from 0.x to 1.0 by accident.
+      # Runs the CLI built just above, on one leg only: the result does not
+      # depend on the Node version. To go stable on purpose, add
+      # `--allow <package>` to this step in the change that bumps it.
+      - name: Check that no package goes stable by accident
+        if: matrix.node == '24'
+        env:
+          # A pull request compares with its base. A push (this workflow is
+          # called by release.yml) compares with the commit before the push.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          args=(release check-first-stable)
+          if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ]; then args+=(--base "$BASE"); fi
+          pnpm --silent mntools "${args[@]}"
