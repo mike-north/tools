@@ -146,18 +146,18 @@ export interface LayersEnsureSyncpackInput {
  * @remarks
  * Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.
  *
- * Publishes a placeholder (0.0.0-development.0) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
+ * Publishes a placeholder (0.0.0-development.0) for each named package, or with --all for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Publishes one package at a time, since npm needs the terminal for 2FA, but starts watching the registry for each package as soon as it is published, so waiting overlaps with the publishes that follow. Waits until the registry serves a real version for every package; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
  *
  * @example
  * Publishes a placeholder for every public workspace package that is not on npm yet.
  * ```sh
- * mntools npm bootstrap --all-missing-packages
+ * mntools npm bootstrap --all
  * ```
  *
  * @example
  * Lists which public workspace packages are on npm and which would be created, publishing nothing.
  * ```sh
- * mntools npm bootstrap --all-missing-packages --dry-run
+ * mntools npm bootstrap --all --dry-run
  * ```
  *
  * @example
@@ -180,14 +180,14 @@ export interface NpmBootstrapInput {
   readonly packages?: readonly string[];
 
   /**
-   * Bootstrap every public workspace package that is not on npm yet. Without it, name the packages
+   * Act on every public workspace package; those already on npm are skipped. Without it, name the packages
    *
    * @remarks
-   * Option `--all-missing-packages`.
+   * Option `--all`.
    *
    * @defaultValue `false`
    */
-  readonly allMissingPackages?: boolean;
+  readonly all?: boolean;
 
   /**
    * Dist-tag for the placeholder, so the latest tag is left to real releases

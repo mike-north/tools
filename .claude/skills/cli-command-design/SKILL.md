@@ -37,7 +37,8 @@ Avoid verbs that do not say what changes: `setup`, `enable`, `configure`, `manag
 - Kebab case, lowercase, no abbreviations a newcomer would have to guess.
 - No tool or package manager in the name unless the command is about that tool. A command that only runs `npm` is not `pnpm-*`.
 - No repo-specific words in a command that should work in any repo.
-- Plural targets are positional arguments. Selecting by condition is a named option that reads like the sentence (`--all-missing-packages`), so a command run with no arguments never silently means "everything".
+- Plural targets are positional arguments. Selecting everything is a named option (`--all`), so a command run with no arguments never silently means "everything". An idempotent command skips what is already done, so `--all` also covers "everything missing".
+- Commands in one group take the same flag for the same idea (`--all`, `--dry-run`, `--repository`, `--workflow`). Before adding a flag, look at the sibling commands for one that already means it.
 
 ## Arguments and flags
 

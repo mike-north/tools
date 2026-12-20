@@ -16,12 +16,12 @@ const defaults: TrustEnsureOptions = {
 };
 
 describe("npm trust ensure", () => {
-  it("adds a trusted publisher where no matching one exists", () => {
+  it("adds a trusted publisher where no matching one exists", async () => {
     const npm = fakeNpm({ claimed: ["app", "@acme/lib"] });
     npm.publishers.set("app", [
       { repo: "acme/tools", workflow: "release.yml" },
     ]);
-    const report = trustEnsure(defaults, session(npm));
+    const report = await trustEnsure(defaults, session(npm));
     expect(npm.calls).toEqual(["trust @acme/lib acme/lib release.yml"]);
     expect(
       report.packages.map((p) => [p.name, p.publishers.map((r) => r.state)]),
@@ -32,24 +32,27 @@ describe("npm trust ensure", () => {
     expect(ensureReady(report)).toBe(true);
   });
 
-  it("needs packages or --all", () => {
+  it("needs packages or --all", async () => {
     const npm = fakeNpm({ claimed: ["app"] });
-    expect(() =>
+    await expect(
       trustEnsure({ ...defaults, all: false }, session(npm)),
-    ).toThrow(/Name the packages.*--all/);
+    ).rejects.toThrow(/Name the packages.*--all/);
   });
 
-  it("adds a second config beside one for another workflow", () => {
+  it("adds a second config beside one for another workflow", async () => {
     const npm = fakeNpm({ claimed: ["app"] });
     npm.publishers.set("app", [{ repo: "acme/tools", workflow: "ci.yml" }]);
-    trustEnsure({ ...defaults, packages: ["app"], all: false }, session(npm));
+    await trustEnsure(
+      { ...defaults, packages: ["app"], all: false },
+      session(npm),
+    );
     expect(npm.calls).toEqual(["trust app acme/tools release.yml"]);
     expect(npm.publishers.get("app")).toHaveLength(2);
   });
 
-  it("ensures each workflow, and the repository can be overridden", () => {
+  it("ensures each workflow, and the repository can be overridden", async () => {
     const npm = fakeNpm({ claimed: ["app"] });
-    const report = trustEnsure(
+    const report = await trustEnsure(
       {
         ...defaults,
         packages: ["app"],
@@ -69,9 +72,9 @@ describe("npm trust ensure", () => {
     ]);
   });
 
-  it("changes nothing with --dry-run", () => {
+  it("changes nothing with --dry-run", async () => {
     const npm = fakeNpm({ claimed: ["app"], loggedIn: false });
-    const report = trustEnsure(
+    const report = await trustEnsure(
       { ...defaults, packages: ["app"], all: false, dryRun: true },
       session(npm),
     );
@@ -83,9 +86,9 @@ describe("npm trust ensure", () => {
     );
   });
 
-  it("reports packages that are not on npm yet", () => {
+  it("reports packages that are not on npm yet", async () => {
     const npm = fakeNpm({ claimed: ["app"] });
-    const report = trustEnsure(defaults, session(npm));
+    const report = await trustEnsure(defaults, session(npm));
     expect(report.packages.map((p) => p.publishers[0]?.state)).toEqual([
       "added",
       "not-on-npm",
@@ -93,9 +96,9 @@ describe("npm trust ensure", () => {
     expect(npm.calls).toEqual(["trust app acme/tools release.yml"]);
   });
 
-  it("reports a failed npm trust github", () => {
+  it("reports a failed npm trust github", async () => {
     const npm = fakeNpm({ claimed: ["app"], trustFails: true });
-    const report = trustEnsure(
+    const report = await trustEnsure(
       { ...defaults, packages: ["app"], all: false },
       session(npm),
     );
@@ -106,9 +109,12 @@ describe("npm trust ensure", () => {
     expect(ensureReady(report)).toBe(false);
   });
 
-  it("runs npm trust list on the terminal when it needs 2FA", () => {
+  it("runs npm trust list on the terminal when it needs 2FA", async () => {
     const npm = fakeNpm({ claimed: ["app"], otpOnce: true });
-    trustEnsure({ ...defaults, packages: ["app"], all: false }, session(npm));
+    await trustEnsure(
+      { ...defaults, packages: ["app"], all: false },
+      session(npm),
+    );
     expect(npm.calls).toEqual([
       "trust list app (2FA)",
       "trust app acme/tools release.yml",

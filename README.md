@@ -86,7 +86,7 @@ This repo uses its own CLI for npm setup, so there is no separate script to keep
 
 ```sh
 pnpm build
-pnpm mntools npm bootstrap --all-missing-packages
+pnpm mntools npm bootstrap --all
 pnpm mntools npm trust ensure --all
 ```
 

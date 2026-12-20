@@ -89,7 +89,7 @@ describe.runIf(hasPty)("npm bootstrap in a terminal", () => {
         BIN,
         "npm",
         "bootstrap",
-        "--all-missing-packages",
+        "--all",
         "--format",
         "human",
       ],
