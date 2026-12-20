@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist/
+coverage/
+.nx/
+CHANGELOG.md
+**/etc/*.api.md
+**/src/generated/

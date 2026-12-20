@@ -1,0 +1,141 @@
+import type { Command } from "./define-command.ts";
+import { commandLine } from "./shell.ts";
+import type { FieldSpec } from "./types.ts";
+
+function valueHint(field: FieldSpec): string {
+  const base =
+    field.kind === "enum" ? (field.choices ?? []).join("|") : field.key;
+  return field.array ? `<${base}...>` : `<${base}>`;
+}
+
+function positionalHint(field: FieldSpec): string {
+  const name = field.array ? `${field.key}...` : field.key;
+  return field.optional ? `[${name}]` : `<${name}>`;
+}
+
+function usageLine(bin: string, command: Command): string {
+  const positionals = command.fields
+    .filter((f) => f.positional)
+    .map(positionalHint);
+  const hasOptions = command.fields.some((f) => !f.positional);
+  return [
+    bin,
+    command.definition.name,
+    ...positionals,
+    ...(hasOptions ? ["[options]"] : []),
+  ].join(" ");
+}
+
+export function optionSyntax(field: FieldSpec): string {
+  if (field.positional) return positionalHint(field);
+  return field.kind === "boolean"
+    ? `--${field.flag}`
+    : `--${field.flag} ${valueHint(field)}`;
+}
+
+function fieldLine(field: FieldSpec): string {
+  const facts: string[] = [];
+  if (!field.optional) facts.push("required");
+  if (field.defaultValue !== undefined)
+    facts.push(`default: ${JSON.stringify(field.defaultValue)}`);
+  const suffix = facts.length > 0 ? ` (${facts.join(", ")})` : "";
+  return `- \`${optionSyntax(field)}\`: ${field.description}${suffix}`;
+}
+
+function heading(level: number, text: string): string {
+  return `${"#".repeat(level)} ${text}`;
+}
+
+/** Markdown for one command, shared by `--skill` and the README reference. */
+function renderCommandMarkdown(
+  bin: string,
+  command: Command,
+  level: number,
+): string {
+  const { definition, fields } = command;
+  const positionals = fields.filter((f) => f.positional);
+  const options = fields.filter((f) => !f.positional);
+  const sections = [
+    heading(level, `\`${bin} ${definition.name}\``),
+    definition.description,
+    heading(level + 1, "Usage"),
+    `\`\`\`sh\n${usageLine(bin, command)}\n\`\`\``,
+  ];
+  if (positionals.length > 0) {
+    sections.push(
+      heading(level + 1, "Arguments"),
+      positionals.map(fieldLine).join("\n"),
+    );
+  }
+  if (options.length > 0) {
+    sections.push(
+      heading(level + 1, "Options"),
+      options.map(fieldLine).join("\n"),
+    );
+  }
+  sections.push(
+    heading(level + 1, "Examples"),
+    definition.examples
+      .map(
+        (e) =>
+          `${e.description}\n\n\`\`\`sh\n${commandLine([bin, definition.name, ...e.args])}\n\`\`\``,
+      )
+      .join("\n\n"),
+  );
+  return sections.join("\n\n");
+}
+
+const OUTPUT_NOTE =
+  "Pass `--format human`, `--format json` or `--format toon`. TOON is the default when an agent is detected, human text otherwise.";
+
+export function renderCommandSkill(bin: string, command: Command): string {
+  const { definition } = command;
+  const notes = definition.agentNotes ?? [];
+  const parts = [
+    `---\nname: ${bin}-${definition.name}\ndescription: ${definition.summary}\n---`,
+    renderCommandMarkdown(bin, command, 1),
+    `## Output\n\n${OUTPUT_NOTE}`,
+  ];
+  if (notes.length > 0) {
+    parts.push(`## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}`);
+  }
+  return `${parts.join("\n\n")}\n`;
+}
+
+export function renderCliSkill(
+  bin: string,
+  description: string,
+  commands: readonly Command[],
+): string {
+  const list = commands
+    .map((c) => `- \`${bin} ${c.definition.name}\`: ${c.definition.summary}`)
+    .join("\n");
+  return `---
+name: ${bin}
+description: ${description}
+---
+
+# \`${bin}\`
+
+${description}
+
+## Commands
+
+${list}
+
+Run \`${bin} <command> --skill\` for how to use a command, or \`${bin} <command> --help\` for its options.
+
+## Output
+
+${OUTPUT_NOTE}
+`;
+}
+
+/** The command reference section of a README. */
+export function renderReference(
+  bin: string,
+  commands: readonly Command[],
+): string {
+  if (commands.length === 0) return "_No commands yet._\n";
+  return `${commands.map((c) => renderCommandMarkdown(bin, c, 3)).join("\n\n")}\n`;
+}

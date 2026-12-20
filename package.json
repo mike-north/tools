@@ -1,0 +1,40 @@
+{
+  "name": "mike-north-tools-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "nx run-many -t build",
+    "check": "nx run-many -t typecheck lint test generate:check api && pnpm run check:root && pnpm run check:format && pnpm run check:knip && pnpm run check:deps",
+    "check:format": "prettier --check .",
+    "check:knip": "knip",
+    "check:deps": "syncpack lint",
+    "fix": "nx run-many -t lint:fix generate api:fix && prettier --write . && syncpack fix",
+    "test": "nx run-many -t test",
+    "dev": "node --conditions=@mike-north-tools/source apps/mike-north-tools/src/bin.ts",
+    "changeset": "changeset",
+    "release": "pnpm run build && changeset publish",
+    "bootstrap-npm": "node scripts/bootstrap-npm.ts",
+    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts scripts",
+    "generate": "nx run mike-north-tools:generate"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.61.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "knip": "^6.57.0",
+    "nx": "^24.1.1",
+    "prettier": "^3.10.3",
+    "syncpack": "^15.6.0",
+    "tsdown": "^0.23.11",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

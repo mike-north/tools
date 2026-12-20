@@ -1,0 +1,51 @@
+{
+  "name": "mike-north-tools",
+  "version": "0.0.0",
+  "description": "Mike North's development tools CLI",
+  "license": "MIT",
+  "author": "Mike North",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mike-north/tools.git",
+    "directory": "apps/mike-north-tools"
+  },
+  "type": "module",
+  "bin": {
+    "mike-north-tools": "./dist/bin.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run",
+    "generate": "node --conditions=@mike-north-tools/source scripts/generate.ts",
+    "generate:check": "node --conditions=@mike-north-tools/source scripts/generate.ts --check",
+    "api": "api-extractor run",
+    "api:fix": "api-extractor run --local"
+  },
+  "dependencies": {
+    "@mike-north-tools/cli": "workspace:*",
+    "is-agentic-tui": "^0.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
