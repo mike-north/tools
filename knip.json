@@ -2,7 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     "apps/*": {
-      "entry": ["scripts/*.ts"]
+      "entry": ["scripts/*.ts"],
+      "ignore": ["src/generators/*/files/**"]
     }
   }
 }

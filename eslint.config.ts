@@ -4,7 +4,12 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 const config: Linter.Config[] = defineConfig(
-  globalIgnores(["**/dist/", "**/coverage/", ".nx/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/coverage/",
+    ".nx/",
+    "**/src/generators/*/files/",
+  ]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

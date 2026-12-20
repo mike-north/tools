@@ -21,7 +21,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "generators.json"
   ],
   "engines": {
     "node": ">=22.18"
@@ -43,11 +44,21 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@mike-north-tools/cli": "workspace:*",
+    "@nx/devkit": "24.1.1",
     "is-agentic-tui": "^0.2.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "prettier": "^3.10.3"
+  },
+  "generators": "./generators.json",
+  "peerDependencies": {
+    "nx": "^24.1.1"
+  },
+  "peerDependenciesMeta": {
+    "nx": {
+      "optional": true
+    }
   }
 }
