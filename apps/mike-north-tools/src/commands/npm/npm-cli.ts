@@ -77,9 +77,11 @@ function runQuiet(
 }
 
 /**
- * The real npm. Every call is synchronous, and nothing reads stdin while
- * npm runs, so npm's own prompts (browser login, "Press ENTER", 2FA) get
- * every keystroke. npm's stdout goes to stderr, so the command's stdout
+ * The real npm. Nothing reads stdin while npm runs, so npm's own prompts
+ * (browser login, "Press ENTER", 2FA) get every keystroke. `publish` and
+ * `versions` are asynchronous so the registry can be polled while a publish
+ * owns the terminal; polls spawn `npm view` with no stdin, so they cannot
+ * take keystrokes. npm's stdout goes to stderr, so the command's stdout
  * stays its result alone.
  */
 export function npmCli(log: (line: string) => void): Npm {
@@ -108,8 +110,9 @@ export function npmCli(log: (line: string) => void): Npm {
     },
     login: () => attached(["login", "--auth-type=web"]),
     async versions(name) {
-      const result = await runQuiet(cmd, [
-        ...pre,
+      // Plain npm is enough for `view` on any npm version. Going through
+      // `npx` here could race the `npx` publish for the same cache.
+      const result = await runQuiet("npm", [
         "view",
         name,
         "versions",

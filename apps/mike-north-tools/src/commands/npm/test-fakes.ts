@@ -51,6 +51,10 @@ export function fakeNpm(
     otpOnce?: boolean;
     /** Milliseconds each publish takes, so polls can run meanwhile. */
     publishMs?: number;
+    /** The package whose publish fails and every one after it. */
+    failFrom?: string;
+    /** Registry lookups that throw before they work. */
+    viewErrors?: number;
   } = {},
 ): FakeNpm {
   const calls: string[] = [];
@@ -63,6 +67,7 @@ export function fakeNpm(
   let loggedIn = options.loggedIn ?? true;
   let lag = options.lag ?? 0;
   let publishFails = options.publishFails ?? 0;
+  let viewErrors = options.viewErrors ?? 0;
   let otp = options.otpOnce ?? false;
   function visibleVersions(name: string): string[] | undefined {
     if (published.has(name) && lag > 0) {
@@ -84,6 +89,10 @@ export function fakeNpm(
     },
     versions(name) {
       events.push(`view ${name}`);
+      if (viewErrors > 0 && published.size > 0) {
+        viewErrors--;
+        return Promise.reject(new Error("registry returned garbage"));
+      }
       // Real npm answers asynchronously.
       return new Promise((resolve) => {
         setImmediate(() => {
@@ -105,6 +114,7 @@ export function fakeNpm(
       if (options.publishMs !== undefined)
         await new Promise((r) => setTimeout(r, options.publishMs));
       events.push(`publish-end ${manifest.name}`);
+      if (options.failFrom === manifest.name) return false;
       if (publishFails > 0) {
         publishFails--;
         return false;
