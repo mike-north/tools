@@ -37,7 +37,7 @@ Avoid verbs that do not say what changes: `setup`, `enable`, `configure`, `manag
 - Kebab case, lowercase, no abbreviations a newcomer would have to guess.
 - No tool or package manager in the name unless the command is about that tool. A command that only runs `npm` is not `pnpm-*`.
 - No repo-specific words in a command that should work in any repo.
-- Plural targets are positional arguments; no arguments means "all applicable in this project" (all public workspace packages, all skills).
+- Plural targets are positional arguments. Selecting by condition is a named option that reads like the sentence (`--all-missing-packages`), so a command run with no arguments never silently means "everything".
 
 ## Arguments and flags
 
