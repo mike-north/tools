@@ -1,0 +1,66 @@
+import type { z } from "zod";
+
+export type OutputFormat = "human" | "json" | "toon";
+
+export const OUTPUT_FORMATS: readonly OutputFormat[] = [
+  "human",
+  "json",
+  "toon",
+];
+
+/** One way to invoke a command, and what it does when invoked that way. */
+export interface Example {
+  /** Arguments after the subcommand name, e.g. `["--staged"]`. */
+  readonly args: readonly string[];
+  /** What the command does when invoked this way. */
+  readonly description: string;
+}
+
+/** At least two examples are required. */
+export type Examples = readonly [Example, Example, ...Example[]];
+
+export type InputSchema = z.ZodObject;
+
+export interface CommandContext {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly format: OutputFormat;
+}
+
+export interface CommandDefinition<S extends InputSchema, T> {
+  /** Subcommand name, as typed after the bin name. Kebab case. */
+  readonly name: string;
+  /** One line, shown in command lists. */
+  readonly summary: string;
+  /** What the command does, in full. Shown in `--help` and `--skill`. */
+  readonly description: string;
+  readonly examples: Examples;
+  /**
+   * Arguments and options. Every field must have a description
+   * (`.describe()`). Fields named in `positionals` are positional
+   * arguments, in that order; the rest are `--kebab-case` options.
+   */
+  readonly input: S;
+  readonly positionals?: readonly (keyof z.output<S> & string)[];
+  /** Guidance for agents, rendered into `--skill`. */
+  readonly agentNotes?: readonly string[];
+  run(input: z.output<S>, context: CommandContext): T | Promise<T>;
+  /** Renders the result for `--format human`. JSON and TOON come from the data. */
+  render(data: T): string;
+  /** Exit code for a result. Defaults to 0. */
+  exitCode?(data: T): number;
+}
+
+export type FieldKind = "string" | "number" | "boolean" | "enum";
+
+export interface FieldSpec {
+  readonly key: string;
+  readonly flag: string;
+  readonly description: string;
+  readonly kind: FieldKind;
+  readonly array: boolean;
+  readonly optional: boolean;
+  readonly defaultValue: unknown;
+  readonly choices: readonly string[] | undefined;
+  readonly positional: boolean;
+}

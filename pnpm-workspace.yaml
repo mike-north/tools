@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - libs/*
+allowBuilds:
+  nx: true
+permissions:
+  tsdown:
+    skills: false

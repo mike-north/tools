@@ -1,0 +1,45 @@
+{
+  "name": "mike-north-tools",
+  "version": "0.0.0",
+  "description": "Mike North's development tools CLI",
+  "license": "MIT",
+  "author": "Mike North",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mike-north/tools.git",
+    "directory": "apps/mike-north-tools"
+  },
+  "type": "module",
+  "bin": {
+    "mike-north-tools": "./dist/bin.mjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run",
+    "readme": "node --conditions=@mike-north-tools/source scripts/readme.ts",
+    "readme:check": "node --conditions=@mike-north-tools/source scripts/readme.ts --check"
+  },
+  "dependencies": {
+    "@mike-north-tools/cli": "workspace:*",
+    "is-agentic-tui": "^0.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

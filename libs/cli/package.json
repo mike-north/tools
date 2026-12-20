@@ -1,0 +1,42 @@
+{
+  "name": "@mike-north-tools/cli",
+  "version": "0.0.0",
+  "description": "Command registry and dispatcher for mike-north-tools",
+  "license": "MIT",
+  "author": "Mike North",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mike-north/tools.git",
+    "directory": "libs/cli"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "@mike-north-tools/source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toon-format/toon": "^4.4.0",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  }
+}
