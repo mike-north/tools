@@ -15,7 +15,8 @@ A command's name, arguments and flags are its API. Agents pick commands from top
 4. **Pick the verb from the outcome** (table below).
 5. **Find the parameters.** List every value that is specific to this repo or this run. Each becomes an argument or option with a default detected from the project.
 6. **Imagine the second case.** A different repo, a different workflow file, a second config of the same kind, a package that is half done. The shape must handle it without a new command.
-7. **Write `useWhen`, `summary` and two examples** before the implementation. If they are hard to write, the name or the scope is wrong.
+7. **Say it in plain sentences.** Write two or three sentences for what you want to happen when the command runs, as you would say them to a colleague ("Make sure every package in this monorepo is on npm. Make sure each one trusts our release workflow to publish it."). Then write the proposed invocation for each, and read it back as a sentence. Every noun, verb and flag in the invocation should map to a word or clause in the sentence, and every clause should map to part of the invocation. Rename or reshape where the two drift: an unmapped flag, a sentence clause with no flag, a verb the sentence never uses, or a command that needs two sentences.
+8. **Write `useWhen`, `summary` and two examples** before the implementation. If they are hard to write, the name or the scope is wrong.
 
 ## Verbs
 
@@ -58,6 +59,7 @@ Avoid verbs that do not say what changes: `setup`, `enable`, `configure`, `manag
 
 ## Checklist
 
+- [ ] The invocation reads back as the plain sentences, with nothing left over on either side.
 - [ ] The name reads as the outcome to someone who never saw the original script.
 - [ ] Nothing about this repo is hard-coded; each such value has an option and a detected default.
 - [ ] The second case works: another repo, another workflow name, a second config of the same kind.

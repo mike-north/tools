@@ -16,6 +16,13 @@ A repo script published placeholder versions for new packages and registered the
 1. Every public workspace package exists on the registry, so later releases can publish it. Packages already on the registry are skipped.
 2. Each package has a trusted publisher matching a chosen CI workflow. Other publishers are left alone.
 
+## Sentence check
+
+- "Publish a placeholder for every workspace package that isn't on npm yet." maps to `npm bootstrap [package...]`.
+- "Make sure each package trusts this repo's release workflow to publish it." maps to `npm trust ensure --workflow release.yml`.
+
+The earlier `npm claim --enable-trusted-publishing` failed this check: it needed one command to say both sentences, and "enable" matched no word in either.
+
 ## Resulting shape
 
 ```sh
