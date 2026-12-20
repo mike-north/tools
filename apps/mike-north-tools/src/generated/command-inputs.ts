@@ -4,6 +4,8 @@
  * Input for `mike-north-tools doctor`: Show which copy of the CLI is running and how it was chosen
  *
  * @remarks
+ * Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.
+ *
  * Reports the running version and install location, whether a global install handed off to a project's pinned copy, and whether an agent was detected (which makes TOON the default output format).
  *
  * @example
@@ -23,9 +25,11 @@
 export type DoctorInput = Record<string, never>;
 
 /**
- * Input for `mike-north-tools npm bootstrap`: Make sure every workspace package exists on npm
+ * Input for `mike-north-tools npm bootstrap`: Make sure workspace packages exist on npm
  *
  * @remarks
+ * Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.
+ *
  * Publishes a placeholder (0.0.0-development.0) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
  *
  * @example
@@ -101,9 +105,11 @@ export interface NpmBootstrapInput {
 }
 
 /**
- * Input for `mike-north-tools npm trust ensure`: Make sure each package trusts a CI workflow to publish it
+ * Input for `mike-north-tools npm trust ensure`: Make sure packages trust a CI workflow to publish them
  *
  * @remarks
+ * Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.
+ *
  * For each named package (or every public workspace package with --all) that is on npm, makes sure a trusted publisher exists for the given CI workflow (default release.yml) in the repository (default: from package.json repository), and verifies it with npm trust list. A matching configuration, with the same repository, workflow file and environment, counts as done; a different one is left in place and the new one is added beside it. Nothing is revoked. Packages not on npm yet are reported; run `npm bootstrap` first. Needs npm 11.15 or later; an older npm runs through npx npm\@latest. Exits 0 when every package is trusted, 1 when one is not or failed, 2 on a usage error.
  *
  * @example
@@ -198,6 +204,8 @@ export interface NpmTrustEnsureInput {
  * Input for `mike-north-tools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks
+ * Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.
+ *
  * Scans every file under a skills folder (default .claude/skills) for secrets, with rules from mazen160/secrets-patterns-db fetched at a pinned commit and cached per user, never written to the repo. Findings name the file, line and rule, never the matched text. Binary files, files over 512 KB, .git and node_modules are skipped. With --transient, also asks a model to flag task lists, dated status and other transient wording in the Markdown; those are warnings only. Exits 0 when clean, 1 when a possible secret is found, 2 on a usage or runtime error, including when the rules cannot be fetched.
  *
  * @example

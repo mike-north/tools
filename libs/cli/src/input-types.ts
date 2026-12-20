@@ -71,6 +71,8 @@ export function renderInputTypes(
         `Input for \`${[bin, ...command.path].join(" ")}\`: ${prose(definition.summary)}`,
         "",
         "@remarks",
+        definition.useWhen,
+        "",
         prose(definition.description),
         ...definition.examples.flatMap((e) => [
           "",

@@ -6,6 +6,7 @@ import { defineCommand, defineCommandGroup } from "./define-command.ts";
 const greet = defineCommand({
   name: "greet",
   summary: "Greet people",
+  useWhen: "Use when someone needs a greeting.",
   description: "Prints a greeting for each name.",
   input: z.object({
     names: z.array(z.string()).min(1).describe("People to greet"),
@@ -42,6 +43,7 @@ const cli = createCli({
   name: "t",
   version: "1.2.3",
   description: "Test CLI",
+  useWhen: "Use when testing.",
   commands: [greet],
 });
 
@@ -62,6 +64,14 @@ async function run(argv: string[], isAgent = false) {
 describe("createCli", () => {
   it("prints the version", async () => {
     expect(await run(["--version"])).toMatchObject({ code: 0, out: "1.2.3\n" });
+  });
+
+  it("leads top-level help with when to use the CLI and each command", async () => {
+    const { out } = await run(["--help"]);
+    expect(out).toContain("Use when testing.");
+    expect(out).toMatch(
+      /greet .*Greet people\. Use when someone needs a greeting\./s,
+    );
   });
 
   it("prints help with no args", async () => {
@@ -110,14 +120,18 @@ describe("createCli", () => {
   it("prints a skill for a command without needing its arguments", async () => {
     const { code, out } = await run(["greet", "--skill"]);
     expect(code).toBe(0);
-    expect(out).toMatch(/^---\nname: t-greet\ndescription: Greet people\n---/);
+    expect(out).toMatch(
+      /^---\nname: t-greet\ndescription: Greet people. Use when someone needs a greeting.\n---/,
+    );
     expect(out).toContain("- Pass every name in one call.");
   });
 
   it("prints a skill for the whole CLI", async () => {
     const { code, out } = await run(["--skill"]);
     expect(code).toBe(0);
-    expect(out).toContain("- `t greet`: Greet people");
+    expect(out).toContain(
+      "- `t greet`: Greet people. Use when someone needs a greeting.",
+    );
   });
 
   it("fails on an unknown command", async () => {
@@ -140,6 +154,7 @@ describe("createCli", () => {
       name: "t",
       version: "0",
       description: "x",
+      useWhen: "Use when testing.",
       commands: [bad],
     }).checkExamples();
     expect(problems).toHaveLength(2);
@@ -166,6 +181,12 @@ describe("defineCommand", () => {
     );
   });
 
+  it("requires useWhen to start with 'Use when'", () => {
+    expect(() =>
+      defineCommand({ ...base, useWhen: "Handy for greetings." }),
+    ).toThrow('useWhen must start with "Use when"');
+  });
+
   it("rejects reserved field names", () => {
     expect(() =>
       defineCommand({
@@ -182,6 +203,7 @@ describe("defineCommand", () => {
         name: "t",
         version: "0",
         description: "x",
+        useWhen: "Use when testing.",
         commands: [greet, greet],
       }),
     ).toThrow("Duplicate command: greet");
@@ -205,6 +227,7 @@ describe("custom formats and errors", () => {
   const check = defineCommand({
     name: "check",
     summary: "Check something",
+    useWhen: "Use when something needs checking.",
     description: "Checks something and reports problems.",
     input: z.object({
       fail: z.boolean().default(false).describe("Throw instead of checking"),
@@ -235,6 +258,7 @@ describe("custom formats and errors", () => {
     name: "t",
     version: "1.0.0",
     description: "Test CLI",
+    useWhen: "Use when testing.",
     commands: [check],
   });
 
@@ -294,6 +318,7 @@ describe("command groups", () => {
     defineCommand({
       name,
       summary: `Run ${name}`,
+      useWhen: `Use when you need to run ${name}.`,
       description: `Runs ${name}.`,
       input: z.object({
         loud: z.boolean().default(false).describe("Shout the result"),
@@ -309,6 +334,7 @@ describe("command groups", () => {
     name: "t",
     version: "1.0.0",
     description: "Test CLI",
+    useWhen: "Use when testing.",
     commands: [
       greet,
       defineCommandGroup({
@@ -375,6 +401,7 @@ describe("command groups", () => {
         name: "t",
         version: "1.0.0",
         description: "Test CLI",
+        useWhen: "Use when testing.",
         commands: [
           leaf("pkg"),
           defineCommandGroup({
@@ -393,6 +420,7 @@ describe("command groups", () => {
       name: "t",
       version: "1.0.0",
       description: "Test CLI",
+      useWhen: "Use when testing.",
       commands: [
         defineCommandGroup({
           name: "outer",

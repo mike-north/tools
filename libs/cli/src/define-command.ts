@@ -53,6 +53,14 @@ export interface CommandGroupDefinition {
 }
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const USE_WHEN = /^Use when\b/;
+
+/** Checks text that tells an agent when to use something. */
+export function requireUseWhen(subject: string, value: string): void {
+  if (!USE_WHEN.test(value.trim())) {
+    throw new Error(`${subject}: useWhen must start with "Use when".`);
+  }
+}
 
 function requireText(commandName: string, label: string, value: string): void {
   if (value.trim() === "") {
@@ -75,6 +83,7 @@ export function defineCommand<S extends InputSchema, T>(
   }
   requireText(name, "summary", definition.summary);
   requireText(name, "description", definition.description);
+  requireUseWhen(`Command '${name}'`, definition.useWhen);
   if (definition.examples.length < 2) {
     throw new Error(`Command '${name}': at least two examples are required.`);
   }

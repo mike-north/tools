@@ -10,7 +10,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
   release:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -27,7 +30,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm check
       - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm changeset version

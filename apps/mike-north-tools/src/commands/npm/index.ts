@@ -42,7 +42,9 @@ function session(cwd: string, log: (line: string) => void): Session {
 function bootstrapCommand() {
   return defineCommand({
     name: "bootstrap",
-    summary: "Make sure every workspace package exists on npm",
+    summary: "Make sure workspace packages exist on npm",
+    useWhen:
+      "Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.",
     description: `Publishes a placeholder (${PLACEHOLDER_VERSION}) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.`,
     input: z.object({
       packages,
@@ -112,7 +114,9 @@ function bootstrapCommand() {
 function trustEnsureCommand() {
   return defineCommand({
     name: "ensure",
-    summary: "Make sure each package trusts a CI workflow to publish it",
+    summary: "Make sure packages trust a CI workflow to publish them",
+    useWhen:
+      "Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.",
     description:
       "For each named package (or every public workspace package with --all) that is on npm, makes sure a trusted publisher exists for the given CI workflow (default release.yml) in the repository (default: from package.json repository), and verifies it with npm trust list. A matching configuration, with the same repository, workflow file and environment, counts as done; a different one is left in place and the new one is added beside it. Nothing is revoked. Packages not on npm yet are reported; run `npm bootstrap` first. Needs npm 11.15 or later; an older npm runs through npx npm@latest. Exits 0 when every package is trusted, 1 when one is not or failed, 2 on a usage error.",
     input: z.object({
