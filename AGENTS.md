@@ -23,6 +23,7 @@ Before building anything, decide where it lives.
 
 Checks:
 
+- **Makes no sense to run locally?** If it only makes sense inside a CI job, it is purely an actions concern. If it also works from a terminal, it is a tools command, and the action is at most a wrapper around it.
 - **Needs the CLI to already be installed?** If the thing must run before the CLI can exist, such as installing Node, pnpm or the CLI itself, it is not a tools command. It is an action.
 - **Consumers use it by reference?** If repos use it with `uses: owner/repo/name@ref` rather than by running a command, it is an action.
 - **Idempotent, and meaningful on every run?** A command can be rerun and reports whether anything changed. Generated files that the repo edits afterwards are scaffolding; rerunning would overwrite the owner's changes.
