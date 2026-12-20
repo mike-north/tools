@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -258,6 +259,117 @@ describe("sarif merge, review regressions", () => {
     await mntools(["sarif", "merge", "a.sarif", "b.sarif"]);
     const { runs } = readSarif("merged.sarif");
     expect(runs).toHaveLength(2);
+  });
+});
+
+describe("sarif merge, second review regressions", () => {
+  interface Loose {
+    tool: { extensions: unknown[] };
+    results: {
+      ruleId: string;
+      rule: unknown;
+      locations: {
+        physicalLocation: { artifactLocation: { uri: string } };
+      }[];
+    }[];
+    artifacts: { parentIndex?: number }[];
+  }
+  const first = () =>
+    JSON.parse(readFileSync(join(dir, "merged.sarif"), "utf8")) as {
+      runs: Loose[];
+    };
+
+  it("keeps tool extensions and their rule references", async () => {
+    write("package.json", { name: "root", private: true });
+    write("a.sarif", {
+      version: "2.1.0",
+      runs: [
+        {
+          tool: {
+            driver: { name: "CodeQL", rules: [] },
+            extensions: [{ name: "q", rules: [{ id: "js/x" }] }],
+          },
+          results: [
+            {
+              ruleId: "js/x",
+              rule: { id: "js/x", index: 0, toolComponent: { index: 0 } },
+              message: { text: "m" },
+            },
+          ],
+        },
+      ],
+    });
+    expect((await mntools(["sarif", "merge", "a.sarif"])).code).toBe(0);
+    const [run] = first().runs;
+    expect(run?.tool.extensions).toHaveLength(1);
+    expect(run?.results[0].rule).toEqual({
+      id: "js/x",
+      index: 0,
+      toolComponent: { index: 0 },
+    });
+  });
+
+  it("resolves a result named only by ruleIndex, and uriBaseId on index-only locations", async () => {
+    write("package.json", { name: "root", private: true });
+    write("a.sarif", {
+      version: "2.1.0",
+      runs: [
+        {
+          tool: { driver: { name: "T", rules: [{ id: "r0" }, { id: "r1" }] } },
+          originalUriBaseIds: { SRC: { uri: `file://${dir}/pkg/` } },
+          artifacts: [{ location: { uri: "dir/a.js", uriBaseId: "SRC" } }],
+          results: [
+            {
+              ruleIndex: 1,
+              message: { text: "m" },
+              locations: [
+                { physicalLocation: { artifactLocation: { index: 0 } } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect((await mntools(["sarif", "merge", "a.sarif"])).code).toBe(0);
+    const [run] = first().runs;
+    expect(run?.results[0].ruleId).toBe("r1");
+    expect(
+      run?.results[0].locations[0].physicalLocation.artifactLocation.uri,
+    ).toBe("pkg/dir/a.js");
+  });
+
+  it("keeps artifact parents", async () => {
+    write("package.json", { name: "root", private: true });
+    write("a.sarif", {
+      version: "2.1.0",
+      runs: [
+        {
+          tool: { driver: { name: "T", rules: [] } },
+          artifacts: [
+            { location: { uri: `file://${dir}/pkg` } },
+            { location: { uri: `file://${dir}/pkg/a.js` }, parentIndex: 0 },
+          ],
+          results: [],
+        },
+      ],
+    });
+    await mntools(["sarif", "merge", "a.sarif"]);
+    expect(first().runs[0]?.artifacts[1].parentIndex).toBe(0);
+  });
+
+  it("refuses an output that is a symlink to an input", async () => {
+    write("package.json", { name: "root", private: true });
+    write("keep.sarif", sarif("T", "r", "a.ts"));
+    symlinkSync(join(dir, "keep.sarif"), join(dir, "link.sarif"));
+    const { code } = await mntools([
+      "sarif",
+      "merge",
+      "link.sarif",
+      "--output",
+      "keep.sarif",
+    ]);
+    expect(code).toBe(2);
+    expect(existsSync(join(dir, "keep.sarif"))).toBe(true);
   });
 });
 

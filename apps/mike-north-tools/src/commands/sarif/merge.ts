@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -51,7 +52,7 @@ interface Run {
     [key: string]: unknown;
   }[];
   invocations?: Invocation[];
-  originalUriBaseIds?: Record<string, { uri?: string }>;
+  originalUriBaseIds?: Record<string, { uri?: string; uriBaseId?: string }>;
   automationDetails?: { id?: string };
   [key: string]: unknown;
 }
@@ -149,13 +150,20 @@ export interface ReportInput {
   readonly baseDir: string;
 }
 
+const LOCATION_KEYS = new Set([
+  "artifactLocation",
+  "analysisTarget",
+  "executableLocation",
+  "workingDirectory",
+]);
+
 /** Calls `visit` on every `artifactLocation` anywhere in the value. */
 function eachArtifactLocation(value: unknown, visit: (l: Location) => void) {
   if (Array.isArray(value)) {
     for (const item of value) eachArtifactLocation(item, visit);
   } else if (isObject(value)) {
     for (const [key, child] of Object.entries(value)) {
-      if (key === "artifactLocation" && isObject(child)) visit(child);
+      if (LOCATION_KEYS.has(key) && isObject(child)) visit(child);
       eachArtifactLocation(child, visit);
     }
   }
@@ -167,6 +175,32 @@ function safeDecode(text: string): string {
   } catch {
     return text;
   }
+}
+
+function fileUriToPath(uri: string): string {
+  try {
+    return fileURLToPath(uri);
+  } catch (error) {
+    throw new Error(`Cannot use the file URI ${uri}.`, { cause: error });
+  }
+}
+
+/** The folder a `uriBaseId` stands for, following nested bases. */
+function baseFolder(
+  run: Run,
+  id: string | undefined,
+  fallback: string,
+  depth = 0,
+): string {
+  const base = id === undefined ? undefined : run.originalUriBaseIds?.[id];
+  if (base?.uri === undefined || depth > 10) return fallback;
+  if (/^file:/i.test(base.uri)) return fileUriToPath(base.uri);
+  if (/^[a-z][a-z0-9+.-]*:/i.test(base.uri)) return fallback;
+  const parent = base.uriBaseId;
+  return resolve(
+    baseFolder(run, parent, fallback, depth + 1),
+    safeDecode(base.uri),
+  );
 }
 
 /**
@@ -182,18 +216,11 @@ function relativize(
 ): void {
   if (location.uri === undefined) return;
   let path: string;
-  if (/^file:/i.test(location.uri)) path = fileURLToPath(location.uri);
+  if (/^file:/i.test(location.uri)) path = fileUriToPath(location.uri);
   else if (isAbsolute(location.uri)) path = location.uri;
   else if (/^[a-z][a-z0-9+.-]*:/i.test(location.uri)) return;
   else {
-    const base =
-      location.uriBaseId === undefined
-        ? undefined
-        : run.originalUriBaseIds?.[location.uriBaseId]?.uri;
-    const baseDirectory =
-      base !== undefined && /^file:/i.test(base)
-        ? fileURLToPath(base)
-        : baseDir;
+    const baseDirectory = baseFolder(run, location.uriBaseId, baseDir);
     path = resolve(baseDirectory, safeDecode(location.uri));
   }
   const rel = relative(root, path);
@@ -204,10 +231,24 @@ function relativize(
   delete location.uriBaseId;
 }
 
-/** Runs that cannot be merged safely (rules in extensions) stay on their own. */
+/** Run-level tables that results index into; runs that use them stay apart. */
+const INDEXED_TABLES = [
+  "logicalLocations",
+  "threadFlowLocations",
+  "taxonomies",
+  "graphs",
+  "webRequests",
+  "webResponses",
+  "addresses",
+  "policies",
+  "translations",
+];
+
+/** Runs that cannot be merged without breaking their internal indexes. */
 function hasExtensions(run: Run): boolean {
   return (
     Array.isArray(run.tool.extensions) ||
+    INDEXED_TABLES.some((key) => run[key] !== undefined) ||
     (run.results ?? []).some((r) => {
       const rule = r["rule"] as { toolComponent?: unknown } | undefined;
       return rule?.toolComponent !== undefined;
@@ -234,16 +275,18 @@ function mergeRuns(
       if (l.uri === undefined && l.index !== undefined) {
         const uri = run.artifacts?.[l.index]?.location?.uri;
         if (uri !== undefined) l.uri = uri;
+        const baseId = run.artifacts?.[l.index]?.location?.uriBaseId;
+        if (baseId !== undefined) l.uriBaseId = baseId;
       }
     });
+    for (const artifact of run.artifacts ?? [])
+      if (artifact.location !== undefined)
+        relativize(artifact.location, run, root, baseDir);
     const parentUris = (run.artifacts ?? []).map((a) =>
       a.parentIndex === undefined
         ? undefined
         : run.artifacts?.[a.parentIndex]?.location?.uri,
     );
-    for (const artifact of run.artifacts ?? [])
-      if (artifact.location !== undefined)
-        relativize(artifact.location, run, root, baseDir);
     eachArtifactLocation(run, (l) => {
       relativize(l, run, root, baseDir);
     });
@@ -290,6 +333,15 @@ function mergeRuns(
           : undefined;
       if (parent !== undefined) artifact.parentIndex = parent;
     }
+    for (const run of group)
+      for (const result of run.results ?? []) {
+        const own =
+          result.ruleIndex === undefined
+            ? undefined
+            : run.tool.driver.rules?.[result.ruleIndex];
+        if (result.ruleId === undefined && own !== undefined)
+          result.ruleId = own.id;
+      }
     const ruleList = [...rules.values()];
     const ruleIndex = new Map(ruleList.map((r, i) => [r.id, i]));
     for (const result of results) {
@@ -297,17 +349,22 @@ function mergeRuns(
         result.ruleId === undefined ? undefined : ruleIndex.get(result.ruleId);
       if (index === undefined) delete result.ruleIndex;
       else result.ruleIndex = index;
-      const rule = result["rule"] as { index?: number } | undefined;
-      if (rule !== undefined) delete rule.index;
+      const rule = result["rule"] as
+        { index?: number; toolComponent?: unknown } | undefined;
+      if (rule !== undefined && rule.toolComponent === undefined)
+        delete rule.index;
     }
-    eachArtifactLocation({ results }, (l) => {
+    eachArtifactLocation({ results, invocations }, (l) => {
       const i = l.uri === undefined ? undefined : artifactIndex.get(l.uri);
       if (i === undefined) delete l.index;
       else l.index = i;
     });
     const merged: Run = {
       ...first,
-      tool: { driver: { ...first.tool.driver, rules: ruleList } },
+      tool: {
+        ...first.tool,
+        driver: { ...first.tool.driver, rules: ruleList },
+      },
       results,
     };
     if (invocations.length > 0) merged.invocations = invocations;
@@ -316,6 +373,11 @@ function mergeRuns(
     else delete merged.artifacts;
     return merged;
   });
+}
+
+function samePath(a: string, b: string): boolean {
+  const real = (p: string) => (existsSync(p) ? realpathSync(p) : resolve(p));
+  return real(a) === real(b);
 }
 
 /**
@@ -330,7 +392,7 @@ export function mergeReports(options: {
   readonly output: string;
 }): MergeReport {
   const { inputs, root, output } = options;
-  if (inputs.some((i) => resolve(i.file) === resolve(output)))
+  if (inputs.some((i) => samePath(i.file, output)))
     throw new Error(`The output ${output} is also an input; pick another.`);
   rmSync(output, { force: true });
   const missing = inputs.filter((i) => !existsSync(i.file));
