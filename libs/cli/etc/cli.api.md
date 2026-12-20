@@ -71,15 +71,16 @@ export interface CommandGroup {
     readonly commands: readonly Command[];
     // (undocumented)
     readonly description: string;
-    // (undocumented)
+    readonly groups: readonly CommandGroup[];
     readonly name: string;
+    readonly path: readonly string[];
     // (undocumented)
     readonly summary: string;
 }
 
 // @public (undocumented)
 export interface CommandGroupDefinition {
-    readonly commands: readonly [Command, ...Command[]];
+    readonly commands: readonly (Command | CommandGroup)[];
     readonly description: string;
     readonly name: string;
     readonly summary: string;

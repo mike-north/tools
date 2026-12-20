@@ -79,10 +79,15 @@ function isGroup(entry: Command | CommandGroup): entry is CommandGroup {
   return !("definition" in entry);
 }
 
+function sameWords(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((word, i) => word === b[i]);
+}
+
 /** @public */
 export function createCli(options: CliOptions): Cli {
   const { name: bin } = options;
-  const groups = options.commands.filter(isGroup);
+  const topGroups = options.commands.filter(isGroup);
+  const groups = topGroups.flatMap((g) => [g, ...g.groups]);
   const commands = options.commands.flatMap((entry) =>
     isGroup(entry) ? entry.commands : [entry],
   );
@@ -92,14 +97,10 @@ export function createCli(options: CliOptions): Cli {
     if (seen.has(word)) throw new Error(`Duplicate command: ${word}`);
     seen.add(word);
   }
-  for (const group of groups) {
-    const names = new Set<string>();
-    for (const command of group.commands) {
-      const commandName = command.definition.name;
-      if (names.has(commandName))
-        throw new Error(`Duplicate command: ${group.name} ${commandName}`);
-      names.add(commandName);
-    }
+  const paths = new Set<string>();
+  for (const words of [...commands, ...groups].map((c) => c.path.join(" "))) {
+    if (paths.has(words)) throw new Error(`Duplicate command: ${words}`);
+    paths.add(words);
   }
 
   function parse(
@@ -112,9 +113,14 @@ export function createCli(options: CliOptions): Cli {
       out.stdout(renderCliSkill(bin, options.description, commands));
       return { kind: "done", code: 0 };
     }
-    const named = groups.find((g) => g.name === argv[0]);
-    if (named !== undefined && argv.length === 2 && argv[1] === "--skill") {
-      out.stdout(renderGroupSkill(bin, named));
+    const skillGroup = groups.find(
+      (g) =>
+        argv.length === g.path.length + 1 &&
+        argv[g.path.length] === "--skill" &&
+        sameWords(g.path, argv.slice(0, g.path.length)),
+    );
+    if (skillGroup !== undefined) {
+      out.stdout(renderGroupSkill(bin, skillGroup));
       return { kind: "done", code: 0 };
     }
 
@@ -133,25 +139,28 @@ export function createCli(options: CliOptions): Cli {
       .showSuggestionAfterError();
 
     const parents = new Map<string, Commander>();
-    for (const group of groups) {
+    for (const group of [...groups].sort(
+      (x, y) => x.path.length - y.path.length,
+    )) {
+      const words = group.path.join(" ");
+      const outer = parents.get(group.path.slice(0, -1).join(" ")) ?? program;
       parents.set(
-        group.name,
-        program
+        words,
+        outer
           .command(group.name)
           .summary(group.summary)
           .description(group.description)
           .helpCommand(false)
           .addHelpText(
             "after",
-            `\nRun '${bin} ${group.name} <command> --help' for a command's options and examples.\nRun '${bin} ${group.name} --skill' or '${bin} ${group.name} <command> --skill' for agent instructions.`,
+            `\nRun '${bin} ${words} <command> --help' for a command's options and examples.\nRun '${bin} ${words} --skill' or '${bin} ${words} <command> --skill' for agent instructions.`,
           ),
       );
     }
 
     for (const command of commands) {
       const { definition, fields, path } = command;
-      const parent =
-        path.length > 1 ? (parents.get(path[0] ?? "") ?? program) : program;
+      const parent = parents.get(path.slice(0, -1).join(" ")) ?? program;
       const sub = parent
         .command(definition.name)
         .summary(definition.summary)
@@ -224,8 +233,8 @@ export function createCli(options: CliOptions): Cli {
       out.stdout(program.helpInformation());
       return { kind: "done", code: 0 };
     }
-    const parent = named === undefined ? undefined : parents.get(named.name);
-    if (parent !== undefined && argv.length === 1) {
+    const parent = parents.get(argv.join(" "));
+    if (parent !== undefined) {
       parent.outputHelp();
       return { kind: "done", code: 0 };
     }

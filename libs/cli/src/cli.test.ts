@@ -388,22 +388,48 @@ describe("command groups", () => {
     ).toThrow(/Duplicate command: pkg/);
   });
 
-  it("does not nest groups", () => {
-    const inner = defineCommandGroup({
-      name: "inner",
-      summary: "Inner",
-      description: "Inner group.",
-      commands: [leaf("a")],
+  it("nests groups", async () => {
+    const nested = createCli({
+      name: "t",
+      version: "1.0.0",
+      description: "Test CLI",
+      commands: [
+        defineCommandGroup({
+          name: "outer",
+          summary: "Outer",
+          description: "Outer group.",
+          commands: [
+            leaf("top"),
+            defineCommandGroup({
+              name: "inner",
+              summary: "Inner",
+              description: "Inner group.",
+              commands: [leaf("deep")],
+            }),
+          ],
+        }),
+      ],
     });
-    const [nested] = inner.commands;
-    if (nested === undefined) throw new Error("no command");
-    expect(() =>
-      defineCommandGroup({
-        name: "outer",
-        summary: "Outer",
-        description: "Outer group.",
-        commands: [nested],
-      }),
-    ).toThrow(/Groups do not nest/);
+    const out: string[] = [];
+    const context = (): RunContext => ({
+      cwd: "/",
+      env: {},
+      isAgent: false,
+      stdout: (t) => out.push(t),
+      stderr: (t) => out.push(t),
+    });
+    expect(
+      await nested.run(["outer", "inner", "deep", "--loud"], context()),
+    ).toBe(0);
+    expect(out.join("")).toBe("DEEP\n");
+    out.length = 0;
+    await nested.run(["outer", "inner"], context());
+    expect(out.join("")).toContain("deep");
+    out.length = 0;
+    await nested.run(["outer", "inner", "--skill"], context());
+    expect(out.join("")).toContain("- `t outer inner deep`: Run deep");
+    expect(nested.reference()).toContain("### `t outer inner deep`");
+    expect(nested.inputTypes()).toContain("OuterInnerDeepInput");
+    expect(nested.checkExamples()).toEqual([]);
   });
 });

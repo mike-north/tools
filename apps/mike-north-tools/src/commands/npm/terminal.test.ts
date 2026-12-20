@@ -66,7 +66,7 @@ const hasPty =
   process.platform !== "win32" &&
   spawnSync("python3", ["-c", "import pty"]).status === 0;
 
-describe.runIf(hasPty)("npm claim in a terminal", () => {
+describe.runIf(hasPty)("npm bootstrap in a terminal", () => {
   it("lets npm read the Enter key and exits without another one", () => {
     const dir = mkdtempSync(join(tmpdir(), "npm-claim-pty-"));
     const bin = join(dir, "bin");
@@ -88,7 +88,8 @@ describe.runIf(hasPty)("npm claim in a terminal", () => {
         "--conditions=@mike-north-tools/source",
         BIN,
         "npm",
-        "claim",
+        "bootstrap",
+        "--all-missing-packages",
         "--format",
         "human",
       ],
@@ -105,7 +106,7 @@ describe.runIf(hasPty)("npm claim in a terminal", () => {
       },
     );
     expect(result.stdout).toContain("+ published");
-    expect(result.stdout).toContain("✓ solo: claimed now");
+    expect(result.stdout).toContain("✓ solo: created");
     expect(result.status).toBe(0);
   }, 40_000);
 });

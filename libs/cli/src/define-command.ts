@@ -22,16 +22,22 @@ export interface Command {
 }
 
 /**
- * Subcommands that share a parent word, e.g. `npm` in `bin npm trust`.
+ * Subcommands that share a parent word, e.g. `npm` in `bin npm bootstrap`.
+ * Groups can hold groups: `bin npm trust ensure`.
  *
  * @public
  */
 export interface CommandGroup {
+  /** The last word of the group's path. */
   readonly name: string;
+  /** Words typed after the bin name to reach the group. */
+  readonly path: readonly string[];
   readonly summary: string;
   readonly description: string;
-  /** The subcommands, with their paths under the group. */
+  /** Every command under the group, nested groups included, with full paths. */
   readonly commands: readonly Command[];
+  /** Every group nested under this one, with full paths. */
+  readonly groups: readonly CommandGroup[];
 }
 
 /** @public */
@@ -42,8 +48,8 @@ export interface CommandGroupDefinition {
   readonly summary: string;
   /** What the commands in the group are for. Shown in `--help` and `--skill`. */
   readonly description: string;
-  /** At least one command. Groups do not nest. */
-  readonly commands: readonly [Command, ...Command[]];
+  /** Commands and nested groups. At least one. */
+  readonly commands: readonly (Command | CommandGroup)[];
 }
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -95,8 +101,26 @@ export function defineCommand<S extends InputSchema, T>(
   return { definition, fields, path: [name] };
 }
 
+function isGroup(entry: Command | CommandGroup): entry is CommandGroup {
+  return !("definition" in entry);
+}
+
+function prefixCommand(word: string, command: Command): Command {
+  return { ...command, path: [word, ...command.path] };
+}
+
+function prefixGroup(word: string, group: CommandGroup): CommandGroup {
+  return {
+    ...group,
+    path: [word, ...group.path],
+    commands: group.commands.map((c) => prefixCommand(word, c)),
+    groups: group.groups.map((g) => prefixGroup(word, g)),
+  };
+}
+
 /**
- * Groups commands under one parent word: `bin <group> <command>`.
+ * Groups commands under one parent word: `bin <group> <command>`. Groups
+ * can nest.
  *
  * @public
  */
@@ -114,18 +138,23 @@ export function defineCommandGroup(
       `Command group '${name}': at least one command is required.`,
     );
   }
-  const commands = definition.commands.map((command) => {
-    if (command.path.length !== 1) {
-      throw new Error(
-        `Command group '${name}': '${command.path.join(" ")}' is already in a group. Groups do not nest.`,
-      );
+  const commands: Command[] = [];
+  const groups: CommandGroup[] = [];
+  for (const entry of definition.commands) {
+    if (isGroup(entry)) {
+      const nested = prefixGroup(name, entry);
+      groups.push(nested, ...nested.groups);
+      commands.push(...nested.commands);
+    } else {
+      commands.push(prefixCommand(name, entry));
     }
-    return { ...command, path: [name, ...command.path] };
-  });
+  }
   return {
     name,
+    path: [name],
     summary: definition.summary,
     description: definition.description,
     commands,
+    groups,
   };
 }

@@ -37,47 +37,88 @@ Prints the report as JSON.
 mike-north-tools doctor --format json
 ```
 
-### `mike-north-tools npm claim`
+### `mike-north-tools npm bootstrap`
 
-Publishes a placeholder (0.0.0-development.0, dist-tag development) for each public workspace package that is not on npm yet, then waits until the registry serves it. With --add-trusted-publisher, also adds a GitHub Actions trusted publisher (repository from package.json, workflow release.yml) to each package that has no matching one, including packages claimed before, and verifies it with npm trust list. A package can have more than one trusted publisher config; a matching one is a config for the same repository and workflow file. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run: finished steps are skipped. Exits 0 when every package is ready, 1 when one is not, 2 on a usage error. Needs npm 11.15 or later for npm trust; an older npm runs through npx npm@latest.
+Publishes a placeholder (0.0.0-development.0) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
 
 #### Usage
 
 ```sh
-mike-north-tools npm claim [packages...] [options]
+mike-north-tools npm bootstrap [packages...] [options]
 ```
 
 #### Arguments
 
-- `[packages...]`: Package names to limit to. Default: every public package in the workspace (default: [])
+- `[packages...]`: Names of the packages to act on. Put them before options that take several values (default: [])
 
 #### Options
 
-- `--add-trusted-publisher`: Also add a GitHub Actions trusted publisher to each package that has no matching one, claimed now or before (default: false)
-- `--repo <repo>`: GitHub repository (owner/name) to trust. Default: from each package's package.json repository, then the workspace root's
-- `--workflow <workflow>`: Workflow file under .github/workflows that publishes (default: "release.yml")
-- `--environment <environment>`: GitHub Actions environment the publishing job runs in
-- `--check`: Report what is claimed and trusted; change nothing (default: false)
-- `--wait-minutes <waitMinutes>`: Without a terminal to ask on, how long to wait for a newly published package to appear before failing (default: 10)
+- `--all-missing-packages`: Bootstrap every public workspace package that is not on npm yet. Without it, name the packages (default: false)
+- `--tag <tag>`: Dist-tag for the placeholder, so the latest tag is left to real releases (default: "development")
+- `--dry-run`: Report what would be published; publish nothing (default: false)
+- `--wait-minutes <waitMinutes>`: Without a terminal to ask on, how long to wait for a new package to appear before failing (default: 10)
 
 #### Examples
 
-Claims every public workspace package that is not on npm yet.
+Publishes a placeholder for every public workspace package that is not on npm yet.
 
 ```sh
-mike-north-tools npm claim
+mike-north-tools npm bootstrap --all-missing-packages
 ```
 
-Claims unclaimed packages, then adds the GitHub trusted publisher for release.yml to every package that lacks it.
+Lists which public workspace packages are on npm and which would be created, publishing nothing.
 
 ```sh
-mike-north-tools npm claim --add-trusted-publisher
+mike-north-tools npm bootstrap --all-missing-packages --dry-run
 ```
 
-Reports whether @scope/new-lib is claimed and has the trusted publisher, without changing anything.
+Publishes a placeholder for @scope/new-lib only, under the next dist-tag.
 
 ```sh
-mike-north-tools npm claim @scope/new-lib --add-trusted-publisher --check
+mike-north-tools npm bootstrap @scope/new-lib --tag next
+```
+
+### `mike-north-tools npm trust ensure`
+
+For each named package (or every public workspace package with --all) that is on npm, makes sure a trusted publisher exists for the given CI workflow (default release.yml) in the repository (default: from package.json repository), and verifies it with npm trust list. A matching configuration, with the same repository, workflow file and environment, counts as done; a different one is left in place and the new one is added beside it. Nothing is revoked. Packages not on npm yet are reported; run `npm bootstrap` first. Needs npm 11.15 or later; an older npm runs through npx npm@latest. Exits 0 when every package is trusted, 1 when one is not or failed, 2 on a usage error.
+
+#### Usage
+
+```sh
+mike-north-tools npm trust ensure [packages...] [options]
+```
+
+#### Arguments
+
+- `[packages...]`: Names of the packages to act on. Put them before options that take several values (default: [])
+
+#### Options
+
+- `--all`: Act on every public workspace package. Without it, name the packages (default: false)
+- `--provider <github>`: CI provider of the trusted publisher (default: "github")
+- `--repository <repository>`: Repository (owner/name) to trust. Default: each package's package.json repository, then the workspace root's
+- `--workflow <workflow...>`: Workflow file under .github/workflows that publishes; repeat for several, each gets its own trusted publisher (default: ["release.yml"])
+- `--environment <environment>`: GitHub Actions environment the publishing job runs in
+- `--dry-run`: Report what would be added; add nothing (default: false)
+
+#### Examples
+
+Makes every public workspace package trust this repository's release.yml workflow.
+
+```sh
+mike-north-tools npm trust ensure --all
+```
+
+Reports which packages already trust release.yml and which would get it, changing nothing.
+
+```sh
+mike-north-tools npm trust ensure --all --dry-run
+```
+
+Makes @scope/new-lib trust two workflows in acme/tools, both running in the npm environment.
+
+```sh
+mike-north-tools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
 ```
 
 ### `mike-north-tools skill-audit`

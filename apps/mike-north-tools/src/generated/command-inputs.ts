@@ -23,34 +23,34 @@
 export type DoctorInput = Record<string, never>;
 
 /**
- * Input for `mike-north-tools npm claim`: Claim every unclaimed npm name in the workspace
+ * Input for `mike-north-tools npm bootstrap`: Make sure every workspace package exists on npm
  *
  * @remarks
- * Publishes a placeholder (0.0.0-development.0, dist-tag development) for each public workspace package that is not on npm yet, then waits until the registry serves it. With --add-trusted-publisher, also adds a GitHub Actions trusted publisher (repository from package.json, workflow release.yml) to each package that has no matching one, including packages claimed before, and verifies it with npm trust list. A package can have more than one trusted publisher config; a matching one is a config for the same repository and workflow file. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run: finished steps are skipped. Exits 0 when every package is ready, 1 when one is not, 2 on a usage error. Needs npm 11.15 or later for npm trust; an older npm runs through npx npm\@latest.
+ * Publishes a placeholder (0.0.0-development.0) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
  *
  * @example
- * Claims every public workspace package that is not on npm yet.
+ * Publishes a placeholder for every public workspace package that is not on npm yet.
  * ```sh
- * mike-north-tools npm claim
+ * mike-north-tools npm bootstrap --all-missing-packages
  * ```
  *
  * @example
- * Claims unclaimed packages, then adds the GitHub trusted publisher for release.yml to every package that lacks it.
+ * Lists which public workspace packages are on npm and which would be created, publishing nothing.
  * ```sh
- * mike-north-tools npm claim --add-trusted-publisher
+ * mike-north-tools npm bootstrap --all-missing-packages --dry-run
  * ```
  *
  * @example
- * Reports whether \@scope/new-lib is claimed and has the trusted publisher, without changing anything.
+ * Publishes a placeholder for \@scope/new-lib only, under the next dist-tag.
  * ```sh
- * mike-north-tools npm claim @scope/new-lib --add-trusted-publisher --check
+ * mike-north-tools npm bootstrap @scope/new-lib --tag next
  * ```
  *
  * @public
  */
-export interface NpmClaimInput {
+export interface NpmBootstrapInput {
   /**
-   * Package names to limit to. Default: every public package in the workspace
+   * Names of the packages to act on. Put them before options that take several values
    *
    * @remarks
    * Positional argument 1 (variadic).
@@ -60,32 +60,120 @@ export interface NpmClaimInput {
   readonly packages?: readonly string[];
 
   /**
-   * Also add a GitHub Actions trusted publisher to each package that has no matching one, claimed now or before
+   * Bootstrap every public workspace package that is not on npm yet. Without it, name the packages
    *
    * @remarks
-   * Option `--add-trusted-publisher`.
+   * Option `--all-missing-packages`.
    *
    * @defaultValue `false`
    */
-  readonly addTrustedPublisher?: boolean;
+  readonly allMissingPackages?: boolean;
 
   /**
-   * GitHub repository (owner/name) to trust. Default: from each package's package.json repository, then the workspace root's
+   * Dist-tag for the placeholder, so the latest tag is left to real releases
    *
    * @remarks
-   * Option `--repo`.
+   * Option `--tag`.
+   *
+   * @defaultValue `"development"`
    */
-  readonly repo?: string;
+  readonly tag?: string;
 
   /**
-   * Workflow file under .github/workflows that publishes
+   * Report what would be published; publish nothing
+   *
+   * @remarks
+   * Option `--dry-run`.
+   *
+   * @defaultValue `false`
+   */
+  readonly dryRun?: boolean;
+
+  /**
+   * Without a terminal to ask on, how long to wait for a new package to appear before failing
+   *
+   * @remarks
+   * Option `--wait-minutes`.
+   *
+   * @defaultValue `10`
+   */
+  readonly waitMinutes?: number;
+}
+
+/**
+ * Input for `mike-north-tools npm trust ensure`: Make sure each package trusts a CI workflow to publish it
+ *
+ * @remarks
+ * For each named package (or every public workspace package with --all) that is on npm, makes sure a trusted publisher exists for the given CI workflow (default release.yml) in the repository (default: from package.json repository), and verifies it with npm trust list. A matching configuration, with the same repository, workflow file and environment, counts as done; a different one is left in place and the new one is added beside it. Nothing is revoked. Packages not on npm yet are reported; run `npm bootstrap` first. Needs npm 11.15 or later; an older npm runs through npx npm\@latest. Exits 0 when every package is trusted, 1 when one is not or failed, 2 on a usage error.
+ *
+ * @example
+ * Makes every public workspace package trust this repository's release.yml workflow.
+ * ```sh
+ * mike-north-tools npm trust ensure --all
+ * ```
+ *
+ * @example
+ * Reports which packages already trust release.yml and which would get it, changing nothing.
+ * ```sh
+ * mike-north-tools npm trust ensure --all --dry-run
+ * ```
+ *
+ * @example
+ * Makes \@scope/new-lib trust two workflows in acme/tools, both running in the npm environment.
+ * ```sh
+ * mike-north-tools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
+ * ```
+ *
+ * @public
+ */
+export interface NpmTrustEnsureInput {
+  /**
+   * Names of the packages to act on. Put them before options that take several values
+   *
+   * @remarks
+   * Positional argument 1 (variadic).
+   *
+   * @defaultValue `[]`
+   */
+  readonly packages?: readonly string[];
+
+  /**
+   * Act on every public workspace package. Without it, name the packages
+   *
+   * @remarks
+   * Option `--all`.
+   *
+   * @defaultValue `false`
+   */
+  readonly all?: boolean;
+
+  /**
+   * CI provider of the trusted publisher
+   *
+   * @remarks
+   * Option `--provider`.
+   *
+   * @defaultValue `"github"`
+   */
+  readonly provider?: "github";
+
+  /**
+   * Repository (owner/name) to trust. Default: each package's package.json repository, then the workspace root's
+   *
+   * @remarks
+   * Option `--repository`.
+   */
+  readonly repository?: string;
+
+  /**
+   * Workflow file under .github/workflows that publishes; repeat for several, each gets its own trusted publisher
    *
    * @remarks
    * Option `--workflow`.
    *
-   * @defaultValue `"release.yml"`
+   * @defaultValue `["release.yml"]`
    */
-  readonly workflow?: string;
+  readonly workflow?: readonly string[];
 
   /**
    * GitHub Actions environment the publishing job runs in
@@ -96,24 +184,14 @@ export interface NpmClaimInput {
   readonly environment?: string;
 
   /**
-   * Report what is claimed and trusted; change nothing
+   * Report what would be added; add nothing
    *
    * @remarks
-   * Option `--check`.
+   * Option `--dry-run`.
    *
    * @defaultValue `false`
    */
-  readonly check?: boolean;
-
-  /**
-   * Without a terminal to ask on, how long to wait for a newly published package to appear before failing
-   *
-   * @remarks
-   * Option `--wait-minutes`.
-   *
-   * @defaultValue `10`
-   */
-  readonly waitMinutes?: number;
+  readonly dryRun?: boolean;
 }
 
 /**

@@ -119,11 +119,11 @@ function commandList(bin: string, commands: readonly Command[]): string {
 
 export function renderGroupSkill(bin: string, group: CommandGroup): string {
   return `---
-name: ${bin}-${group.name}
+name: ${[bin, ...group.path].join("-")}
 description: ${group.summary}
 ---
 
-# \`${bin} ${group.name}\`
+# \`${[bin, ...group.path].join(" ")}\`
 
 ${group.description}
 
@@ -131,7 +131,7 @@ ${group.description}
 
 ${commandList(bin, group.commands)}
 
-Run \`${bin} ${group.name} <command> --skill\` for how to use a command, or \`${bin} ${group.name} <command> --help\` for its options.
+Run \`${[bin, ...group.path].join(" ")} <command> --skill\` for how to use a command, or \`${[bin, ...group.path].join(" ")} <command> --help\` for its options.
 
 ## Output
 
