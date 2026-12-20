@@ -66,6 +66,8 @@ export function renderInputTypes(
         `Input for \`${bin} ${definition.name}\`: ${definition.summary}`,
         "",
         "@remarks",
+        definition.useWhen,
+        "",
         definition.description,
         ...definition.examples.flatMap((e) => [
           "",

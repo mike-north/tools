@@ -1,7 +1,8 @@
 import { Command as Commander, CommanderError, Option } from "commander";
 import type { z } from "zod";
-import type { Command } from "./define-command.ts";
+import { requireUseWhen, type Command } from "./define-command.ts";
 import {
+  headline,
   optionSyntax,
   renderCliSkill,
   renderCommandSkill,
@@ -20,6 +21,12 @@ export interface CliOptions {
   readonly version: string;
   /** One line describing the whole CLI. */
   readonly description: string;
+  /**
+   * When to reach for this CLI at all, starting with "Use when". Top-level
+   * `--help` is the activation surface for agents, so write it like a
+   * skill description.
+   */
+  readonly useWhen: string;
   readonly commands: readonly Command[];
 }
 
@@ -75,6 +82,7 @@ function issuesText(issues: readonly z.core.$ZodIssue[]): string {
 /** @public */
 export function createCli(options: CliOptions): Cli {
   const { name: bin, commands } = options;
+  requireUseWhen(`CLI '${bin}'`, options.useWhen);
   const seen = new Set<string>();
   for (const command of commands) {
     const commandName = command.definition.name;
@@ -90,13 +98,15 @@ export function createCli(options: CliOptions): Cli {
     out: Output,
   ): Parsed {
     if (argv.length === 1 && argv[0] === "--skill") {
-      out.stdout(renderCliSkill(bin, options.description, commands));
+      out.stdout(
+        renderCliSkill(bin, options.description, options.useWhen, commands),
+      );
       return { kind: "done", code: 0 };
     }
 
     let parsed: Parsed | undefined;
     const program = new Commander(bin)
-      .description(options.description)
+      .description(`${options.description}\n\n${options.useWhen}`)
       .version(options.version, "-v, --version", "Print the version")
       .helpOption("-h, --help", "Show help")
       .helpCommand("help [command]", "Show help for a command")
@@ -112,8 +122,8 @@ export function createCli(options: CliOptions): Cli {
       const { definition, fields } = command;
       const sub = program
         .command(definition.name)
-        .summary(definition.summary)
-        .description(definition.description);
+        .summary(headline(command))
+        .description(`${definition.description}\n\n${definition.useWhen}`);
       const positionals = fields.filter((f) => f.positional);
       for (const field of positionals) {
         // Requiredness is enforced by the schema, so that `--skill` works without arguments.

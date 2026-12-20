@@ -71,6 +71,12 @@ export interface CommandDefinition<S extends InputSchema, T> {
   readonly name: string;
   /** One line, shown in command lists. */
   readonly summary: string;
+  /**
+   * When an agent or person should reach for this command, starting with
+   * "Use when". Like a skill description: it is what top-level `--help`
+   * lists, so it decides whether the command gets picked.
+   */
+  readonly useWhen: string;
   /** What the command does, in full. Shown in `--help` and `--skill`. */
   readonly description: string;
   readonly examples: Examples;
