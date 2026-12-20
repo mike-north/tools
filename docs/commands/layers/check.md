@@ -13,7 +13,7 @@ layers:
 - name: app
   packages: ["@acme/app-*"]
 
-A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.
+A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it. Globs match package names with path.matchesGlob, so "_" does not cross the "/" of a scope: use "@scope/_" or "**". A package must match only one layer.
 
 ## Usage
 
@@ -23,7 +23,7 @@ mntools layers check [options]
 
 ## Options
 
-- `--file <file>`: File that declares the layers, relative to where the command runs (default: ".package-layers.yml")
+- `--file <file>`: File that declares the layers, relative to the workspace root (default: ".package-layers.yml")
 - `--allow-unlayered`: Report packages in no layer without failing. By default each one fails the check (default: false)
 
 ## Examples

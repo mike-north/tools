@@ -13,9 +13,7 @@ const layersFile = z
   .string()
   .min(1)
   .default(DEFAULT_LAYERS_FILE)
-  .describe(
-    "File that declares the layers, relative to where the command runs",
-  );
+  .describe("File that declares the layers, relative to the workspace root");
 
 const FILE_FORMAT_NOTE = `The layers file lists layers lowest first, each with package-name globs:
 
@@ -25,7 +23,7 @@ layers:
   - name: app
     packages: ["@acme/app-*"]
 
-A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.`;
+A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it. Globs match package names with path.matchesGlob, so "*" does not cross the "/" of a scope: use "@scope/*" or "**". A package must match only one layer.`;
 
 function checkCommand() {
   return defineCommand({
@@ -65,11 +63,13 @@ function checkCommand() {
       "A same-layer violation means the dependency target is really a lower layer: move the target to a new layer below, or remove the dependency. Do not edit the layers file only to silence the check.",
     ],
     errorExitCode: 2,
-    run: ({ file, allowUnlayered }, { cwd }) =>
-      checkLayers(findWorkspace(cwd), readLayers(cwd, file), {
+    run: ({ file, allowUnlayered }, { cwd }) => {
+      const workspace = findWorkspace(cwd);
+      return checkLayers(workspace, readLayers(workspace.root, file), {
         file,
         allowUnlayered,
-      }),
+      });
+    },
     render: renderLayersCheck,
     exitCode: (report) => (layersHold(report) ? 0 : 1),
   });
@@ -112,12 +112,14 @@ function ensureSyncpackCommand() {
       "After running it, run `syncpack lint` to see violations. `mntools layers check` explains each one and also covers packages in no layer.",
     ],
     errorExitCode: 2,
-    run: ({ file, syncpackConfig, dryRun }, { cwd }) =>
-      ensureSyncpack(findWorkspace(cwd), readLayers(cwd, file), {
-        cwd,
+    run: ({ file, syncpackConfig, dryRun }, { cwd }) => {
+      const workspace = findWorkspace(cwd);
+      return ensureSyncpack(workspace, readLayers(workspace.root, file), {
+        cwd: workspace.root,
         syncpackConfig,
         dryRun,
-      }),
+      });
+    },
     render: renderSyncpackEnsure,
     exitCode: (report) =>
       report.status === "would-create" || report.status === "would-update"

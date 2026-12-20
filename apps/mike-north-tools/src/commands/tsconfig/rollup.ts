@@ -86,7 +86,15 @@ export function rollupPath(
       reason: `${pkg.name} has no API Extractor config (looked for ${candidates.join(", ")} in ${pkg.dir}).`,
     };
   }
-  const config = loadConfig(found);
+  let config: Json;
+  try {
+    config = loadConfig(found);
+  } catch (error) {
+    return {
+      found: false,
+      reason: `${pkg.name}'s API Extractor config cannot be read: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
   const dts = config["dtsRollup"];
   const key = ROLLUP_KEY[rollup];
   const value = isObject(dts) && dts["enabled"] === true ? dts[key] : undefined;

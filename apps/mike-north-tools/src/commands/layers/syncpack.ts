@@ -123,7 +123,8 @@ export function ensureSyncpack(
     ? (config["versionGroups"] as VersionGroup[])
     : [];
   const others = existing.filter(
-    (g) => !(g.label ?? "").startsWith(GROUP_LABEL_PREFIX),
+    (g) =>
+      !(typeof g.label === "string" && g.label.startsWith(GROUP_LABEL_PREFIX)),
   );
   const { groups, report, unlayered } = bannedGroups(workspace, layers);
   const next = { ...config, versionGroups: [...groups, ...others] };

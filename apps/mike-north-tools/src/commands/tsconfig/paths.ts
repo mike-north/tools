@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
-import { applyEdits, modify, parse } from "jsonc-parser";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
 import { workspaceGraph } from "../../workspace/graph.ts";
 import type { Workspace } from "../../workspace/workspace.ts";
 import { rollupPath, type Rollup } from "./rollup.ts";
@@ -15,6 +15,8 @@ type EntryStatus =
   | "would-remove"
   /** A path for a workspace package the package does not declare; kept unless --prune. */
   | "undeclared"
+  /** No rollup is configured for the dependency, and --skip-without-rollup was given. */
+  | "skipped"
   | "error";
 
 interface PathEntry {
@@ -67,6 +69,7 @@ export function ensureTsconfigPaths(
     apiExtractorConfig: string | undefined;
     dryRun: boolean;
     prune: boolean;
+    skipWithoutRollup: boolean;
   },
 ): TsconfigPathsReport {
   const graph = workspaceGraph(workspace);
@@ -81,14 +84,44 @@ export function ensureTsconfigPaths(
       continue;
     }
     let text = readFileSync(file, "utf8");
-    const parsed = parse(text, [], { allowTrailingComma: true }) as
-      { compilerOptions?: { paths?: unknown } } | undefined;
+    const syntaxErrors: ParseError[] = [];
+    const parsed = parse(text, syntaxErrors, { allowTrailingComma: true }) as
+      { compilerOptions?: { paths?: unknown; baseUrl?: unknown } } | undefined;
     const compilerOptions = parsed?.compilerOptions;
-    const current: Record<string, unknown> =
-      typeof compilerOptions?.paths === "object" &&
-      compilerOptions.paths !== null
-        ? (compilerOptions.paths as Record<string, unknown>)
-        : {};
+    const isObject = (v: unknown): v is Record<string, unknown> =>
+      typeof v === "object" && v !== null && !Array.isArray(v);
+    const malformed =
+      syntaxErrors.length > 0
+        ? "is not valid JSON"
+        : !isObject(parsed) ||
+            (compilerOptions !== undefined && !isObject(compilerOptions)) ||
+            (compilerOptions?.paths !== undefined &&
+              !isObject(compilerOptions.paths))
+          ? "has a compilerOptions or paths that is not an object"
+          : undefined;
+    if (malformed !== undefined) {
+      packages.push({
+        ...base,
+        hasTsconfig: true,
+        entries: [
+          {
+            dependency: "*",
+            status: "error",
+            detail: `${options.tsconfig} in ${pkg.dir} ${malformed}; left unchanged.`,
+          },
+        ],
+      });
+      continue;
+    }
+    const current = (compilerOptions?.paths ?? {}) as Record<string, unknown>;
+    // paths resolve against baseUrl when there is one, else the tsconfig's folder.
+    const pathsBase =
+      typeof compilerOptions?.baseUrl === "string"
+        ? resolve(dirname(file), compilerOptions.baseUrl)
+        : dirname(file);
+    const indent = /^\t/m.test(text)
+      ? { insertSpaces: false, tabSize: 1 }
+      : { insertSpaces: true, tabSize: 2 };
 
     const declared = [
       ...new Map(
@@ -100,7 +133,7 @@ export function ensureTsconfigPaths(
       text = applyEdits(
         text,
         modify(text, ["compilerOptions", "paths", key], value, {
-          formattingOptions: { insertSpaces: true, tabSize: 2 },
+          formattingOptions: indent,
         }),
       );
     };
@@ -112,6 +145,14 @@ export function ensureTsconfigPaths(
         options.rollup,
         options.apiExtractorConfig,
       );
+      if (!lookup.found && options.skipWithoutRollup) {
+        entries.push({
+          dependency: dep.name,
+          status: "skipped",
+          detail: lookup.reason,
+        });
+        continue;
+      }
       if (!lookup.found) {
         entries.push({
           dependency: dep.name,
@@ -120,7 +161,7 @@ export function ensureTsconfigPaths(
         });
         continue;
       }
-      const rel = posix(relative(dirname(file), lookup.file));
+      const rel = posix(relative(pathsBase, lookup.file));
       const wanted = rel.startsWith(".") ? rel : `./${rel}`;
       if (samePaths(current[dep.name], wanted)) {
         entries.push({

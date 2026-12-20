@@ -56,6 +56,7 @@ export interface TsconfigEnsurePathsInput {
     readonly dryRun?: boolean;
     readonly prune?: boolean;
     readonly rollup?: "alpha" | "beta" | "public" | "untrimmed";
+    readonly skipWithoutRollup?: boolean;
     readonly tsconfig?: string;
 }
 

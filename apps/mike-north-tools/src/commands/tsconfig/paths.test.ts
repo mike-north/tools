@@ -68,6 +68,7 @@ const options = {
   apiExtractorConfig: undefined,
   dryRun: false,
   prune: false,
+  skipWithoutRollup: false,
 };
 
 describe("tsconfig ensure-paths", () => {
@@ -176,5 +177,70 @@ describe("tsconfig ensure-paths", () => {
       found: true,
       file: join(root, "libs/core/dist/public.d.ts"),
     });
+  });
+
+  it("writes paths relative to baseUrl, and leaves an invalid tsconfig alone", () => {
+    const root = repo();
+    write(
+      root,
+      "libs/util/tsconfig.json",
+      '{ "compilerOptions": { "baseUrl": "src" } }',
+    );
+    write(
+      root,
+      "apps/app/tsconfig.json",
+      '{"compilerOptions": {"a": 1 "b": 2}}',
+    );
+    const report = ensureTsconfigPaths(findWorkspace(root), options);
+    expect(
+      JSON.parse(readFileSync(join(root, "libs/util/tsconfig.json"), "utf8")),
+    ).toMatchObject({
+      compilerOptions: {
+        paths: { "@acme/core": ["../../core/dist/core-alpha.d.ts"] },
+      },
+    });
+    expect(readFileSync(join(root, "apps/app/tsconfig.json"), "utf8")).toBe(
+      '{"compilerOptions": {"a": 1 "b": 2}}',
+    );
+    expect(
+      report.packages.find((p) => p.name === "@acme/app")?.entries[0],
+    ).toMatchObject({ status: "error" });
+  });
+
+  it("turns an unreadable API Extractor config into an error, or skips it", () => {
+    const root = repo();
+    write(
+      root,
+      "libs/core/api-extractor.json",
+      '{ "extends": "./missing.json" }',
+    );
+    const failing = ensureTsconfigPaths(findWorkspace(root), options);
+    expect(
+      failing.packages
+        .find((p) => p.name === "@acme/util")
+        ?.entries.map((e) => e.status),
+    ).toEqual(["error"]);
+    const skipped = ensureTsconfigPaths(findWorkspace(root), {
+      ...options,
+      skipWithoutRollup: true,
+    });
+    expect(
+      skipped.packages
+        .find((p) => p.name === "@acme/util")
+        ?.entries.map((e) => e.status),
+    ).toEqual(["skipped"]);
+  });
+
+  it("indents with tabs when the file does", () => {
+    const root = repo();
+    write(
+      root,
+      "libs/util/tsconfig.json",
+      '{\n\t"compilerOptions": {\n\t\t"strict": true\n\t}\n}\n',
+    );
+    ensureTsconfigPaths(findWorkspace(root), options);
+    expect(
+      readFileSync(join(root, "libs/util/tsconfig.json"), "utf8"),
+    ).toContain('\t\t"paths"');
   });
 });

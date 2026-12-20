@@ -40,7 +40,7 @@ export type DoctorInput = Record<string, never>;
  *   - name: app
  *     packages: ["\@acme/app-*"]
  *
- * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.
+ * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it. Globs match package names with path.matchesGlob, so "*" does not cross the "/" of a scope: use "\@scope/*" or "**". A package must match only one layer.
  *
  * @example
  * Checks every workspace package against the layers in .package-layers.yml.
@@ -58,7 +58,7 @@ export type DoctorInput = Record<string, never>;
  */
 export interface LayersCheckInput {
   /**
-   * File that declares the layers, relative to where the command runs
+   * File that declares the layers, relative to the workspace root
    *
    * @remarks
    * Option `--file`.
@@ -94,7 +94,7 @@ export interface LayersCheckInput {
  *   - name: app
  *     packages: ["\@acme/app-*"]
  *
- * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it.
+ * A package may depend only on packages in a lower layer. Depending on its own layer is not allowed: if a package needs a sibling, the sibling belongs in a lower layer, which makes a new layer. A layer never has to depend on the one below it. Globs match package names with path.matchesGlob, so "*" does not cross the "/" of a scope: use "\@scope/*" or "**". A package must match only one layer.
  *
  * @example
  * Updates the syncpack config so it bans upward and sideways dependencies for the layers in .package-layers.yml.
@@ -112,7 +112,7 @@ export interface LayersCheckInput {
  */
 export interface LayersEnsureSyncpackInput {
   /**
-   * File that declares the layers, relative to where the command runs
+   * File that declares the layers, relative to the workspace root
    *
    * @remarks
    * Option `--file`.
@@ -410,7 +410,7 @@ export interface SkillAuditInput {
  * @remarks
  * Use when TypeScript packages in a monorepo should type-check against the alpha (or beta, public) declaration rollup of the workspace packages they depend on, after adding a dependency between workspace packages or changing an API Extractor config.
  *
- * For each workspace package with a tsconfig, sets compilerOptions.paths so every workspace package it declares as a dependency (dependencies, devDependencies, peerDependencies, optionalDependencies) maps to that package's declaration rollup for the chosen release tag. The rollup path comes from the dependency's own API Extractor config (dtsRollup, with extends and <projectFolder>, <packageName>, <unscopedPackageName> resolved), so it is wherever API Extractor writes it. Only declared dependencies get a path, so a package cannot import a workspace package it does not depend on, and a package never gets a path for itself. Comments and formatting in the tsconfig are kept. Entries keyed by anything other than a workspace package name are never touched. A path for a workspace package the package does not declare is reported as undeclared and removed only with --prune. A dependency with no rollup configured is an error, never a guess. Exits 0 when every path holds (or was written), 1 when one is wrong, missing, undeclared or an error (with --dry-run, when a write would be needed), 2 on a usage error.
+ * For each workspace package with a tsconfig, sets compilerOptions.paths so every workspace package it declares as a dependency (dependencies, devDependencies, peerDependencies, optionalDependencies) maps to that package's declaration rollup for the chosen release tag. The rollup path comes from the dependency's own API Extractor config (dtsRollup, with extends and <projectFolder>, <packageName>, <unscopedPackageName> resolved), so it is wherever API Extractor writes it. Only declared dependencies get a path, so a package cannot import a workspace package it does not depend on, and a package never gets a path for itself. Comments in the tsconfig are kept. Entries keyed by anything other than a workspace package name are never touched. A path for a workspace package the package does not declare is reported as undeclared and removed only with --prune. A dependency with no rollup configured is an error, never a guess, unless --skip-without-rollup. paths are written relative to compilerOptions.baseUrl when the tsconfig sets one. A tsconfig that is not valid JSON is reported and left unchanged. The paths object may be reformatted (tabs or two spaces, as the file uses). Exits 0 when every path holds (or was written), 1 when one is wrong, missing, undeclared or an error (with --dry-run, when a write would be needed), 2 on a usage error.
  *
  * @example
  * Points every package's tsconfig paths at the alpha rollups of the workspace packages it depends on.
@@ -460,6 +460,16 @@ export interface TsconfigEnsurePathsInput {
    * Option `--api-extractor-config`.
    */
   readonly apiExtractorConfig?: string;
+
+  /**
+   * Skip a dependency whose API Extractor config writes no such rollup (a private app or test package) instead of failing
+   *
+   * @remarks
+   * Option `--skip-without-rollup`.
+   *
+   * @defaultValue `false`
+   */
+  readonly skipWithoutRollup?: boolean;
 
   /**
    * Also remove paths for workspace packages the package does not declare as dependencies
