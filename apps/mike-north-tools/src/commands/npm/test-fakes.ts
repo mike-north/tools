@@ -1,0 +1,141 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { STAGE_STUB_VERSION, type Session } from "./session.ts";
+import type { Npm, TrustedPublisher, TrustListResult } from "./npm-cli.ts";
+
+export function workspace(): string {
+  const root = mkdtempSync(join(tmpdir(), "npm-claim-test-"));
+  const write = (dir: string, manifest: object) => {
+    mkdirSync(join(root, dir), { recursive: true });
+    writeFileSync(join(root, dir, "package.json"), JSON.stringify(manifest));
+  };
+  writeFileSync(
+    join(root, "pnpm-workspace.yaml"),
+    "packages:\n  - apps/*\n  - libs/*\n  - '!libs/ignored'\n",
+  );
+  write(".", {
+    name: "root",
+    private: true,
+    repository: "github:acme/tools",
+  });
+  write("apps/app", { name: "app", description: "The app" });
+  write("libs/lib", {
+    name: "@acme/lib",
+    repository: {
+      type: "git",
+      url: "git+https://github.com/acme/lib.git",
+    },
+  });
+  write("libs/internal", { name: "internal", private: true });
+  write("libs/ignored", { name: "ignored" });
+  return root;
+}
+
+export interface FakeNpm extends Npm {
+  readonly calls: string[];
+  readonly published: Map<string, string>;
+  readonly publishers: Map<string, TrustedPublisher[]>;
+}
+
+export function fakeNpm(
+  options: {
+    claimed?: string[];
+    /** Polls that see only the staging stub after a publish. */
+    lag?: number;
+    loggedIn?: boolean;
+    publishFails?: number;
+    trustFails?: boolean;
+    otpOnce?: boolean;
+  } = {},
+): FakeNpm {
+  const calls: string[] = [];
+  const published = new Map<string, string>();
+  const publishers = new Map<string, TrustedPublisher[]>();
+  const versions = new Map<string, string[]>(
+    (options.claimed ?? []).map((n) => [n, ["1.0.0"]]),
+  );
+  let loggedIn = options.loggedIn ?? true;
+  let lag = options.lag ?? 0;
+  let publishFails = options.publishFails ?? 0;
+  let otp = options.otpOnce ?? false;
+  return {
+    calls,
+    published,
+    publishers,
+    whoami: () => (loggedIn ? "mike" : undefined),
+    login() {
+      calls.push("login");
+      loggedIn = true;
+      return true;
+    },
+    versions(name) {
+      if (published.has(name) && lag > 0) {
+        lag--;
+        return [STAGE_STUB_VERSION];
+      }
+      return versions.get(name);
+    },
+    publish(dir, tag) {
+      const manifest = JSON.parse(
+        readFileSync(join(dir, "package.json"), "utf8"),
+      ) as { name: string; version: string };
+      calls.push(`publish ${manifest.name}@${manifest.version} ${tag}`);
+      published.set(
+        manifest.name,
+        readFileSync(join(dir, "README.md"), "utf8"),
+      );
+      versions.set(manifest.name, [STAGE_STUB_VERSION, manifest.version]);
+      if (publishFails > 0) {
+        publishFails--;
+        return false;
+      }
+      return true;
+    },
+    trustList(name): TrustListResult {
+      if (otp) {
+        return { ok: false, needsOtp: true, error: "npm error code EOTP" };
+      }
+      return {
+        ok: true,
+        configs: (publishers.get(name) ?? []).map((p) => ({
+          type: "github",
+          claims: { repository: p.repo, workflow_ref: { file: p.workflow } },
+          permissions: ["createStagedPackage", "publish"],
+        })),
+      };
+    },
+    trustListInteractive(name) {
+      calls.push(`trust list ${name} (2FA)`);
+      otp = false;
+      return true;
+    },
+    trustGithub(name, publisher) {
+      calls.push(`trust ${name} ${publisher.repo} ${publisher.workflow}`);
+      if (options.trustFails === true) return false;
+      publishers.set(name, [...(publishers.get(name) ?? []), publisher]);
+      return true;
+    },
+  };
+}
+
+export function session(
+  npm: Npm,
+  answers: (string | undefined)[] = [],
+  cwd: string = workspace(),
+): Session & { readonly questions: string[] } {
+  const questions: string[] = [];
+  return {
+    cwd,
+    npm,
+    questions,
+    ask(question: string) {
+      questions.push(question);
+      return answers.shift();
+    },
+    sleep: () => Promise.resolve(),
+    log: () => undefined,
+    pollMs: 1,
+    pollsPerRound: 3,
+  };
+}

@@ -14,6 +14,42 @@ import {
 export interface Command {
   readonly definition: CommandDefinition<InputSchema, unknown>;
   readonly fields: readonly FieldSpec[];
+  /**
+   * Words typed after the bin name to run the command: `["doctor"]`, or
+   * `["npm", "trust"]` inside a group.
+   */
+  readonly path: readonly string[];
+}
+
+/**
+ * Subcommands that share a parent word, e.g. `npm` in `bin npm bootstrap`.
+ * Groups can hold groups: `bin npm trust ensure`.
+ *
+ * @public
+ */
+export interface CommandGroup {
+  /** The last word of the group's path. */
+  readonly name: string;
+  /** Words typed after the bin name to reach the group. */
+  readonly path: readonly string[];
+  readonly summary: string;
+  readonly description: string;
+  /** Every command under the group, nested groups included, with full paths. */
+  readonly commands: readonly Command[];
+  /** Every group nested under this one, with full paths. */
+  readonly groups: readonly CommandGroup[];
+}
+
+/** @public */
+export interface CommandGroupDefinition {
+  /** Group name, as typed after the bin name. Kebab case. */
+  readonly name: string;
+  /** One line, shown in command lists. */
+  readonly summary: string;
+  /** What the commands in the group are for. Shown in `--help` and `--skill`. */
+  readonly description: string;
+  /** Commands and nested groups. At least one. */
+  readonly commands: readonly (Command | CommandGroup)[];
 }
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -71,5 +107,63 @@ export function defineCommand<S extends InputSchema, T>(
     definition.input,
     definition.positionals ?? [],
   );
-  return { definition, fields };
+  return { definition, fields, path: [name] };
+}
+
+function isGroup(entry: Command | CommandGroup): entry is CommandGroup {
+  return !("definition" in entry);
+}
+
+function prefixCommand(word: string, command: Command): Command {
+  return { ...command, path: [word, ...command.path] };
+}
+
+function prefixGroup(word: string, group: CommandGroup): CommandGroup {
+  return {
+    ...group,
+    path: [word, ...group.path],
+    commands: group.commands.map((c) => prefixCommand(word, c)),
+    groups: group.groups.map((g) => prefixGroup(word, g)),
+  };
+}
+
+/**
+ * Groups commands under one parent word: `bin <group> <command>`. Groups
+ * can nest.
+ *
+ * @public
+ */
+export function defineCommandGroup(
+  definition: CommandGroupDefinition,
+): CommandGroup {
+  const { name } = definition;
+  if (!NAME.test(name)) {
+    throw new Error(`Command group '${name}': name must be kebab case.`);
+  }
+  requireText(name, "summary", definition.summary);
+  requireText(name, "description", definition.description);
+  if (definition.commands.length === 0) {
+    throw new Error(
+      `Command group '${name}': at least one command is required.`,
+    );
+  }
+  const commands: Command[] = [];
+  const groups: CommandGroup[] = [];
+  for (const entry of definition.commands) {
+    if (isGroup(entry)) {
+      const nested = prefixGroup(name, entry);
+      groups.push(nested, ...nested.groups);
+      commands.push(...nested.commands);
+    } else {
+      commands.push(prefixCommand(name, entry));
+    }
+  }
+  return {
+    name,
+    path: [name],
+    summary: definition.summary,
+    description: definition.description,
+    commands,
+    groups,
+  };
 }

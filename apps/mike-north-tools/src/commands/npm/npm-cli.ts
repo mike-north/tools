@@ -1,0 +1,163 @@
+import { spawnSync } from "node:child_process";
+import { readSync } from "node:fs";
+
+/** What `npm claim` needs from npm. Tests swap in a fake. */
+export interface Npm {
+  /** The logged-in user, or undefined when not logged in. */
+  whoami(): string | undefined;
+  /** `npm login --auth-type=web`, attached to the terminal. */
+  login(): boolean;
+  /**
+   * Published versions, read past npm's cache. Undefined when the registry
+   * does not know the package.
+   */
+  versions(name: string): readonly string[] | undefined;
+  /** `npm publish` in `dir`, attached to the terminal for 2FA. */
+  publish(dir: string, tag: string): boolean;
+  /** Parsed `npm trust list --json`, or an error. */
+  trustList(name: string): TrustListResult;
+  /** `npm trust list` attached to the terminal, so 2FA can be completed. */
+  trustListInteractive(name: string): boolean;
+  /** `npm trust github`, attached to the terminal for 2FA. */
+  trustGithub(name: string, publisher: TrustedPublisher): boolean;
+}
+
+export type TrustListResult =
+  | { readonly ok: true; readonly configs: unknown }
+  | { readonly ok: false; readonly needsOtp: boolean; readonly error: string };
+
+export interface TrustedPublisher {
+  /** `owner/name` on GitHub. */
+  readonly repo: string;
+  /** Workflow file name under .github/workflows. */
+  readonly workflow: string;
+  readonly environment?: string | undefined;
+}
+
+/** `npm trust` needs npm 11.15 or later. */
+const MIN_NPM_VERSION: readonly [number, number] = [11, 15];
+
+function npmPrefix(log: (line: string) => void): readonly string[] {
+  const result = spawnSync("npm", ["--version"], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error("npm is not installed.");
+  const version = result.stdout.trim();
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  const [minMajor, minMinor] = MIN_NPM_VERSION;
+  if (major > minMajor || (major === minMajor && minor >= minMinor))
+    return ["npm"];
+  log(
+    `npm ${version} is older than ${MIN_NPM_VERSION.join(".")}; using npx npm@latest.`,
+  );
+  return ["npx", "--yes", "npm@latest"];
+}
+
+/**
+ * The real npm. Every call is synchronous, and nothing reads stdin while
+ * npm runs, so npm's own prompts (browser login, "Press ENTER", 2FA) get
+ * every keystroke. npm's stdout goes to stderr, so the command's stdout
+ * stays its result alone.
+ */
+export function npmCli(log: (line: string) => void): Npm {
+  const [cmd = "npm", ...pre] = npmPrefix(log);
+
+  function attached(args: readonly string[], cwd?: string): boolean {
+    return (
+      spawnSync(cmd, [...pre, ...args], {
+        stdio: ["inherit", process.stderr, "inherit"],
+        cwd,
+      }).status === 0
+    );
+  }
+
+  function quiet(args: readonly string[]) {
+    return spawnSync(cmd, [...pre, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
+
+  return {
+    whoami() {
+      const result = quiet(["whoami"]);
+      return result.status === 0 ? result.stdout.trim() : undefined;
+    },
+    login: () => attached(["login", "--auth-type=web"]),
+    versions(name) {
+      const result = quiet([
+        "view",
+        name,
+        "versions",
+        "--json",
+        "--prefer-online",
+      ]);
+      if (result.status !== 0) return undefined;
+      const parsed: unknown = JSON.parse(result.stdout || "[]");
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      return list.filter((v): v is string => typeof v === "string");
+    },
+    publish: (dir, tag) =>
+      attached(["publish", "--access", "public", "--tag", tag], dir),
+    trustList(name) {
+      const result = quiet(["trust", "list", name, "--json"]);
+      if (result.status === 0) {
+        const text = result.stdout.trim();
+        return { ok: true, configs: text === "" ? [] : JSON.parse(text) };
+      }
+      const error = `${result.stdout}\n${result.stderr}`.trim();
+      return {
+        ok: false,
+        needsOtp: /EOTP|one-time password/i.test(error),
+        error,
+      };
+    },
+    trustListInteractive: (name) => attached(["trust", "list", name]),
+    trustGithub: (name, publisher) =>
+      attached([
+        "trust",
+        "github",
+        name,
+        "--file",
+        publisher.workflow,
+        "--repo",
+        publisher.repo,
+        ...(publisher.environment === undefined
+          ? []
+          : ["--env", publisher.environment]),
+        "--allow-publish",
+        "--yes",
+      ]),
+  };
+}
+
+/**
+ * Asks a question on the terminal and returns the first letter of a valid
+ * answer, or undefined when there is no terminal to ask on. Reads stdin
+ * only while asking, so no reader is left open while npm runs.
+ */
+export function terminalAsk(
+  question: string,
+  choices: readonly string[],
+): string | undefined {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) return undefined;
+  for (;;) {
+    process.stderr.write(`${question} `);
+    const line = readLine();
+    if (line === undefined) return undefined;
+    const answer = line.trim().toLowerCase();
+    if (choices.includes(answer)) return answer;
+  }
+}
+
+function readLine(): string | undefined {
+  const buffer = Buffer.alloc(256);
+  for (;;) {
+    try {
+      const n = readSync(0, buffer, 0, buffer.length, null);
+      return n === 0 ? undefined : buffer.toString("utf8", 0, n);
+    } catch (error) {
+      // A non-blocking stdin has nothing yet: wait a moment and read again.
+      if ((error as NodeJS.ErrnoException).code !== "EAGAIN") return undefined;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}

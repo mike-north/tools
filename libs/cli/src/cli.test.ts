@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createCli, type RunContext } from "./create-cli.ts";
-import { defineCommand } from "./define-command.ts";
+import { defineCommand, defineCommandGroup } from "./define-command.ts";
 
 const greet = defineCommand({
   name: "greet",
@@ -310,5 +310,154 @@ describe("custom formats and errors", () => {
         },
       }),
     ).toThrow("not a built-in format");
+  });
+});
+
+describe("command groups", () => {
+  const leaf = (name: string) =>
+    defineCommand({
+      name,
+      summary: `Run ${name}`,
+      useWhen: `Use when you need to run ${name}.`,
+      description: `Runs ${name}.`,
+      input: z.object({
+        loud: z.boolean().default(false).describe("Shout the result"),
+      }),
+      examples: [
+        { args: [], description: `Runs ${name}.` },
+        { args: ["--loud"], description: `Runs ${name} loudly.` },
+      ],
+      run: ({ loud }) => ({ ran: loud ? name.toUpperCase() : name }),
+      render: ({ ran }) => ran,
+    });
+  const grouped = createCli({
+    name: "t",
+    version: "1.0.0",
+    description: "Test CLI",
+    useWhen: "Use when testing.",
+    commands: [
+      greet,
+      defineCommandGroup({
+        name: "pkg",
+        summary: "Package commands",
+        description: "Commands for packages.",
+        commands: [leaf("claim"), leaf("list")],
+      }),
+    ],
+  });
+
+  async function runGrouped(argv: string[]) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await grouped.run(argv, {
+      cwd: "/",
+      env: {},
+      isAgent: false,
+      stdout: (t) => out.push(t),
+      stderr: (t) => err.push(t),
+    });
+    return { code, out: out.join(""), err: err.join("") };
+  }
+
+  it("runs a subcommand by its full path", async () => {
+    expect(await runGrouped(["pkg", "claim", "--loud"])).toMatchObject({
+      code: 0,
+      out: "CLAIM\n",
+    });
+  });
+
+  it("lists a group's commands when only the group is given", async () => {
+    const { code, out } = await runGrouped(["pkg"]);
+    expect(code).toBe(0);
+    expect(out).toContain("claim");
+    expect(out).toContain("Run list");
+  });
+
+  it("shows the full path in examples and docs", async () => {
+    const { out } = await runGrouped(["pkg", "claim", "--help"]);
+    expect(out).toContain("$ t pkg claim --loud");
+    expect(grouped.reference()).toContain("### `t pkg claim`");
+    expect(grouped.inputTypes()).toContain("export interface PkgClaimInput");
+    expect(grouped.checkExamples()).toEqual([]);
+  });
+
+  it("prints skills for the group, its commands and the CLI", async () => {
+    expect((await runGrouped(["pkg", "--skill"])).out).toContain(
+      "- `t pkg claim`: Run claim",
+    );
+    expect((await runGrouped(["pkg", "list", "--skill"])).out).toContain(
+      "name: t-pkg-list",
+    );
+    expect((await runGrouped(["--skill"])).out).toContain("- `t pkg list`");
+  });
+
+  it("fails on an unknown subcommand", async () => {
+    expect((await runGrouped(["pkg", "nope"])).code).toBe(2);
+  });
+
+  it("rejects a group whose name clashes with a command", () => {
+    expect(() =>
+      createCli({
+        name: "t",
+        version: "1.0.0",
+        description: "Test CLI",
+        useWhen: "Use when testing.",
+        commands: [
+          leaf("pkg"),
+          defineCommandGroup({
+            name: "pkg",
+            summary: "Package commands",
+            description: "Commands for packages.",
+            commands: [leaf("claim")],
+          }),
+        ],
+      }),
+    ).toThrow(/Duplicate command: pkg/);
+  });
+
+  it("nests groups", async () => {
+    const nested = createCli({
+      name: "t",
+      version: "1.0.0",
+      description: "Test CLI",
+      useWhen: "Use when testing.",
+      commands: [
+        defineCommandGroup({
+          name: "outer",
+          summary: "Outer",
+          description: "Outer group.",
+          commands: [
+            leaf("top"),
+            defineCommandGroup({
+              name: "inner",
+              summary: "Inner",
+              description: "Inner group.",
+              commands: [leaf("deep")],
+            }),
+          ],
+        }),
+      ],
+    });
+    const out: string[] = [];
+    const context = (): RunContext => ({
+      cwd: "/",
+      env: {},
+      isAgent: false,
+      stdout: (t) => out.push(t),
+      stderr: (t) => out.push(t),
+    });
+    expect(
+      await nested.run(["outer", "inner", "deep", "--loud"], context()),
+    ).toBe(0);
+    expect(out.join("")).toBe("DEEP\n");
+    out.length = 0;
+    await nested.run(["outer", "inner"], context());
+    expect(out.join("")).toContain("deep");
+    out.length = 0;
+    await nested.run(["outer", "inner", "--skill"], context());
+    expect(out.join("")).toContain("- `t outer inner deep`: Run deep");
+    expect(nested.reference()).toContain("### `t outer inner deep`");
+    expect(nested.inputTypes()).toContain("OuterInnerDeepInput");
+    expect(nested.checkExamples()).toEqual([]);
   });
 });

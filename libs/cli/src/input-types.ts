@@ -12,6 +12,11 @@ function escapeDoc(text: string): string {
   return text.replaceAll("*/", "*\\/");
 }
 
+/** Escapes `@` in prose, so TSDoc does not read it as a tag. */
+function prose(text: string): string {
+  return text.replaceAll("@", "\\@");
+}
+
 function docComment(lines: readonly string[], indent: string): string {
   const body = lines
     .flatMap((l) => escapeDoc(l).split("\n"))
@@ -37,7 +42,7 @@ function fieldDoc(
   const where = field.positional
     ? `Positional argument ${String(positionals.indexOf(field) + 1)}${field.array ? " (variadic)" : ""}.`
     : `Option \`--${field.flag}\`.`;
-  const lines = [field.description, "", "@remarks", where];
+  const lines = [prose(field.description), "", "@remarks", where];
   if (field.defaultValue !== undefined) {
     lines.push("", `@defaultValue \`${JSON.stringify(field.defaultValue)}\``);
   }
@@ -46,7 +51,7 @@ function fieldDoc(
 
 /** The name of the generated input interface for a command. */
 function inputTypeName(command: Command): string {
-  return `${pascal(command.definition.name)}Input`;
+  return `${pascal(command.path.join("-"))}Input`;
 }
 
 /**
@@ -63,18 +68,18 @@ export function renderInputTypes(
     const positionals = fields.filter((f) => f.positional);
     const doc = docComment(
       [
-        `Input for \`${bin} ${definition.name}\`: ${definition.summary}`,
+        `Input for \`${[bin, ...command.path].join(" ")}\`: ${prose(definition.summary)}`,
         "",
         "@remarks",
         definition.useWhen,
         "",
-        definition.description,
+        prose(definition.description),
         ...definition.examples.flatMap((e) => [
           "",
           "@example",
-          e.description,
+          prose(e.description),
           "```sh",
-          commandLine([bin, definition.name, ...e.args]),
+          commandLine([bin, ...command.path, ...e.args]),
           "```",
         ]),
         "",

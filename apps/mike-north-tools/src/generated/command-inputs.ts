@@ -25,6 +25,182 @@
 export type DoctorInput = Record<string, never>;
 
 /**
+ * Input for `mike-north-tools npm bootstrap`: Make sure workspace packages exist on npm
+ *
+ * @remarks
+ * Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.
+ *
+ * Publishes a placeholder (0.0.0-development.0) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.
+ *
+ * @example
+ * Publishes a placeholder for every public workspace package that is not on npm yet.
+ * ```sh
+ * mike-north-tools npm bootstrap --all-missing-packages
+ * ```
+ *
+ * @example
+ * Lists which public workspace packages are on npm and which would be created, publishing nothing.
+ * ```sh
+ * mike-north-tools npm bootstrap --all-missing-packages --dry-run
+ * ```
+ *
+ * @example
+ * Publishes a placeholder for \@scope/new-lib only, under the next dist-tag.
+ * ```sh
+ * mike-north-tools npm bootstrap @scope/new-lib --tag next
+ * ```
+ *
+ * @public
+ */
+export interface NpmBootstrapInput {
+  /**
+   * Names of the packages to act on. Put them before options that take several values
+   *
+   * @remarks
+   * Positional argument 1 (variadic).
+   *
+   * @defaultValue `[]`
+   */
+  readonly packages?: readonly string[];
+
+  /**
+   * Bootstrap every public workspace package that is not on npm yet. Without it, name the packages
+   *
+   * @remarks
+   * Option `--all-missing-packages`.
+   *
+   * @defaultValue `false`
+   */
+  readonly allMissingPackages?: boolean;
+
+  /**
+   * Dist-tag for the placeholder, so the latest tag is left to real releases
+   *
+   * @remarks
+   * Option `--tag`.
+   *
+   * @defaultValue `"development"`
+   */
+  readonly tag?: string;
+
+  /**
+   * Report what would be published; publish nothing
+   *
+   * @remarks
+   * Option `--dry-run`.
+   *
+   * @defaultValue `false`
+   */
+  readonly dryRun?: boolean;
+
+  /**
+   * Without a terminal to ask on, how long to wait for a new package to appear before failing
+   *
+   * @remarks
+   * Option `--wait-minutes`.
+   *
+   * @defaultValue `10`
+   */
+  readonly waitMinutes?: number;
+}
+
+/**
+ * Input for `mike-north-tools npm trust ensure`: Make sure packages trust a CI workflow to publish them
+ *
+ * @remarks
+ * Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.
+ *
+ * For each named package (or every public workspace package with --all) that is on npm, makes sure a trusted publisher exists for the given CI workflow (default release.yml) in the repository (default: from package.json repository), and verifies it with npm trust list. A matching configuration, with the same repository, workflow file and environment, counts as done; a different one is left in place and the new one is added beside it. Nothing is revoked. Packages not on npm yet are reported; run `npm bootstrap` first. Needs npm 11.15 or later; an older npm runs through npx npm\@latest. Exits 0 when every package is trusted, 1 when one is not or failed, 2 on a usage error.
+ *
+ * @example
+ * Makes every public workspace package trust this repository's release.yml workflow.
+ * ```sh
+ * mike-north-tools npm trust ensure --all
+ * ```
+ *
+ * @example
+ * Reports which packages already trust release.yml and which would get it, changing nothing.
+ * ```sh
+ * mike-north-tools npm trust ensure --all --dry-run
+ * ```
+ *
+ * @example
+ * Makes \@scope/new-lib trust two workflows in acme/tools, both running in the npm environment.
+ * ```sh
+ * mike-north-tools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
+ * ```
+ *
+ * @public
+ */
+export interface NpmTrustEnsureInput {
+  /**
+   * Names of the packages to act on. Put them before options that take several values
+   *
+   * @remarks
+   * Positional argument 1 (variadic).
+   *
+   * @defaultValue `[]`
+   */
+  readonly packages?: readonly string[];
+
+  /**
+   * Act on every public workspace package. Without it, name the packages
+   *
+   * @remarks
+   * Option `--all`.
+   *
+   * @defaultValue `false`
+   */
+  readonly all?: boolean;
+
+  /**
+   * CI provider of the trusted publisher
+   *
+   * @remarks
+   * Option `--provider`.
+   *
+   * @defaultValue `"github"`
+   */
+  readonly provider?: "github";
+
+  /**
+   * Repository (owner/name) to trust. Default: each package's package.json repository, then the workspace root's
+   *
+   * @remarks
+   * Option `--repository`.
+   */
+  readonly repository?: string;
+
+  /**
+   * Workflow file under .github/workflows that publishes; repeat for several, each gets its own trusted publisher
+   *
+   * @remarks
+   * Option `--workflow`.
+   *
+   * @defaultValue `["release.yml"]`
+   */
+  readonly workflow?: readonly string[];
+
+  /**
+   * GitHub Actions environment the publishing job runs in
+   *
+   * @remarks
+   * Option `--environment`.
+   */
+  readonly environment?: string;
+
+  /**
+   * Report what would be added; add nothing
+   *
+   * @remarks
+   * Option `--dry-run`.
+   *
+   * @defaultValue `false`
+   */
+  readonly dryRun?: boolean;
+}
+
+/**
  * Input for `mike-north-tools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks

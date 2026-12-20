@@ -8,6 +8,26 @@
 export type DoctorInput = Record<string, never>;
 
 // @public
+export interface NpmBootstrapInput {
+    readonly allMissingPackages?: boolean;
+    readonly dryRun?: boolean;
+    readonly packages?: readonly string[];
+    readonly tag?: string;
+    readonly waitMinutes?: number;
+}
+
+// @public
+export interface NpmTrustEnsureInput {
+    readonly all?: boolean;
+    readonly dryRun?: boolean;
+    readonly environment?: string;
+    readonly packages?: readonly string[];
+    readonly provider?: "github";
+    readonly repository?: string;
+    readonly workflow?: readonly string[];
+}
+
+// @public
 export interface SkillAuditInput {
     readonly minConfidence?: "low" | "medium" | "high";
     readonly path?: string;
