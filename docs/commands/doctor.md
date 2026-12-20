@@ -1,4 +1,4 @@
-# `mike-north-tools doctor`
+# `mntools doctor`
 
 Show which copy of the CLI is running and how it was chosen. Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.
 
@@ -7,7 +7,7 @@ Reports the running version and install location, whether a global install hande
 ## Usage
 
 ```sh
-mike-north-tools doctor
+mntools doctor
 ```
 
 ## Examples
@@ -15,11 +15,11 @@ mike-north-tools doctor
 Prints the report as text, or as TOON when an agent runs it.
 
 ```sh
-mike-north-tools doctor
+mntools doctor
 ```
 
 Prints the report as JSON.
 
 ```sh
-mike-north-tools doctor --format json
+mntools doctor --format json
 ```
