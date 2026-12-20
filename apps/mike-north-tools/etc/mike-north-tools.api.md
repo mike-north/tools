@@ -28,6 +28,21 @@ export interface NpmTrustEnsureInput {
 }
 
 // @public
+export interface SarifMergeInput {
+    readonly output?: string;
+    readonly reports: readonly string[];
+    readonly root?: string;
+}
+
+// @public
+export interface SarifMonorepoMergeInput {
+    readonly output?: string;
+    readonly packageManager?: "pnpm" | "npm" | "yarn" | "bun";
+    readonly script?: string;
+    readonly scriptArg?: readonly string[];
+}
+
+// @public
 export interface SkillAuditInput {
     readonly minConfidence?: "low" | "medium" | "high";
     readonly path?: string;

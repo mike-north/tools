@@ -23,7 +23,10 @@ export interface Workspace {
   readonly root: string;
   /** The root package.json, private or not; empty when there is none. */
   readonly rootManifest: Manifest;
-  /** Public packages: every package without `"private": true`. */
+  /**
+   * Public packages: every package without `"private": true`, or every
+   * package with `includePrivate`.
+   */
   readonly packages: readonly WorkspacePackage[];
 }
 
@@ -57,11 +60,14 @@ function workspaceGlobs(dir: string): string[] | undefined {
  * workspace globs, or else the nearest package.json, as a one-package
  * workspace.
  */
-export function findWorkspace(cwd: string): Workspace {
+export function findWorkspace(
+  cwd: string,
+  options: { readonly includePrivate?: boolean } = {},
+): Workspace {
   let nearestPackage: string | undefined;
   for (let dir = resolve(cwd); ; dir = dirname(dir)) {
     const globs = workspaceGlobs(dir);
-    if (globs !== undefined) return loadWorkspace(dir, globs);
+    if (globs !== undefined) return loadWorkspace(dir, globs, options);
     if (nearestPackage === undefined && existsSync(join(dir, "package.json")))
       nearestPackage = dir;
     if (dirname(dir) === dir) break;
@@ -69,10 +75,14 @@ export function findWorkspace(cwd: string): Workspace {
   if (nearestPackage === undefined) {
     throw new Error(`No package.json in ${cwd} or any folder above it.`);
   }
-  return loadWorkspace(nearestPackage, []);
+  return loadWorkspace(nearestPackage, [], options);
 }
 
-function loadWorkspace(root: string, globs: readonly string[]): Workspace {
+function loadWorkspace(
+  root: string,
+  globs: readonly string[],
+  options: { readonly includePrivate?: boolean },
+): Workspace {
   const include = globs.filter((g) => !g.startsWith("!"));
   const exclude = new Set(
     globs
@@ -88,7 +98,11 @@ function loadWorkspace(root: string, globs: readonly string[]): Workspace {
   const packages: WorkspacePackage[] = [];
   for (const dir of dirs) {
     const manifest = readManifest(join(root, dir));
-    if (manifest?.name === undefined || manifest.private === true) continue;
+    if (
+      manifest?.name === undefined ||
+      (manifest.private === true && options.includePrivate !== true)
+    )
+      continue;
     packages.push({
       name: manifest.name,
       dir: relative(root, join(root, dir)) || ".",

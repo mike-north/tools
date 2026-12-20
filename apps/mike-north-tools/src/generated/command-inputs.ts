@@ -201,6 +201,118 @@ export interface NpmTrustEnsureInput {
 }
 
 /**
+ * Input for `mntools sarif merge`: Merge SARIF reports into one file with repo-relative paths
+ *
+ * @remarks
+ * Use when several tools or jobs each wrote a SARIF report (or an ESLint JSON report) and one file is needed, for example for a single GitHub Code Scanning upload with paths that do not depend on the CI runner.
+ *
+ * Reads each report, which is a SARIF log from any tool or an ESLint JSON report (plain, or with metadata), and writes one SARIF 2.1.0 file. Runs of the same tool are combined, with rule metadata and artifacts merged and findings kept; runs of different tools stay separate runs. Every file path is rewritten relative to the repository root (the workspace root found from the current folder, or --root), URI-encoded, and a path outside the root is an error. ESLint messages that are fatal and have no rule (parse errors) get the rule eslint/parse-error. If any report is missing or unreadable, nothing is written and an older output file is removed, so a partial analysis cannot be uploaded as a complete one. Exits 0 when the file was written, 2 on a usage error or missing report.
+ *
+ * @example
+ * Merges two SARIF reports into all.sarif, with paths relative to the workspace root.
+ * ```sh
+ * mntools sarif merge a.sarif b.sarif --output all.sarif
+ * ```
+ *
+ * @example
+ * Converts an ESLint JSON report, merges it with a CodeQL SARIF report, and makes paths relative to the current folder.
+ * ```sh
+ * mntools sarif merge eslint-web.json codeql.sarif --root .
+ * ```
+ *
+ * @public
+ */
+export interface SarifMergeInput {
+  /**
+   * SARIF or ESLint JSON report files to merge. Put them before options that take a value
+   *
+   * @remarks
+   * Positional argument 1 (variadic).
+   */
+  readonly reports: readonly string[];
+
+  /**
+   * File to write, relative to the current folder
+   *
+   * @remarks
+   * Option `--output`.
+   *
+   * @defaultValue `"merged.sarif"`
+   */
+  readonly output?: string;
+
+  /**
+   * Folder that file paths are made relative to. Default: the workspace root
+   *
+   * @remarks
+   * Option `--root`.
+   */
+  readonly root?: string;
+}
+
+/**
+ * Input for `mntools sarif monorepo-merge`: Run a script in every package and merge its reports as SARIF
+ *
+ * @remarks
+ * Use when a monorepo's packages each lint or scan with their own script (such as check:eslint) and one complete SARIF file is wanted, for example for a single GitHub Code Scanning upload, while the script's pass or fail status is kept.
+ *
+ * Runs the script in every workspace package that defines it (the workspace root included), with the package manager the repo uses (from package.json packageManager or the lockfile, or --package-manager). Each run is told where to write its report: the script arguments are --script-arg, and %report% stands for that package's report path (default: ESLint's --format=json-with-metadata --output-file=%report%). The reports, SARIF or ESLint JSON, are merged as `sarif merge` does, with paths relative to the workspace root. A script that fails does not stop the others; its status is kept and the command exits with 1. If any package wrote no report, nothing is written, an older output file is removed, and the command exits 1. Exits 0 when every script passed and the file was written, 2 on a usage error.
+ *
+ * @example
+ * Runs check:eslint in every package that has it, writes the combined ESLint findings to .sarif/eslint.sarif, and exits 1 if any lint run failed.
+ * ```sh
+ * mntools sarif monorepo-merge --output .sarif/eslint.sarif
+ * ```
+ *
+ * @example
+ * Runs npm run scan --sarif-out=<report> in each package with a scan script and merges the SARIF files they write.
+ * ```sh
+ * mntools sarif monorepo-merge --script scan --script-arg --sarif-out=%report% --package-manager npm
+ * ```
+ *
+ * @public
+ */
+export interface SarifMonorepoMergeInput {
+  /**
+   * package.json script to run in each package that has it
+   *
+   * @remarks
+   * Option `--script`.
+   *
+   * @defaultValue `"check:eslint"`
+   */
+  readonly script?: string;
+
+  /**
+   * Argument passed to the script; repeat for several. %report% becomes the path the package must write its report to
+   *
+   * @remarks
+   * Option `--script-arg`.
+   *
+   * @defaultValue `["--format=json-with-metadata","--output-file=%report%"]`
+   */
+  readonly scriptArg?: readonly string[];
+
+  /**
+   * File to write, relative to the current folder
+   *
+   * @remarks
+   * Option `--output`.
+   *
+   * @defaultValue `"merged.sarif"`
+   */
+  readonly output?: string;
+
+  /**
+   * Package manager that runs the script. Default: from package.json packageManager or the lockfile
+   *
+   * @remarks
+   * Option `--package-manager`.
+   */
+  readonly packageManager?: "pnpm" | "npm" | "yarn" | "bun";
+}
+
+/**
  * Input for `mntools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks
