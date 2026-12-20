@@ -1,0 +1,2 @@
+# Keep the CLI's generated API reports LF on checkout as well as regeneration.
+apps/mike-north-tools/etc/*.api.md text eol=lf
