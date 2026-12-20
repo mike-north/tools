@@ -1,9 +1,9 @@
 ---
 name: cli-command-design
-description: Use when adding, renaming or reshaping a mike-north-tools command, or choosing its verb, noun, arguments, flags or output; also when turning an existing script into a command.
+description: Use when adding, renaming or reshaping a mntools command, or choosing its verb, noun, arguments, flags or output; also when turning an existing script into a command.
 ---
 
-# Designing mike-north-tools commands
+# Designing mntools commands
 
 A command's name, arguments and flags are its API. Agents pick commands from top-level `--help`, so the name and `useWhen` text decide whether the right command gets used.
 
