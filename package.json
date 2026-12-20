@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "nx run-many -t build",
-    "check": "nx run-many -t typecheck lint test readme:check && pnpm run check:format && pnpm run check:knip && pnpm run check:deps",
+    "check": "nx run-many -t typecheck lint test readme:check && pnpm run check:root && pnpm run check:format && pnpm run check:knip && pnpm run check:deps",
     "check:format": "prettier --check .",
     "check:knip": "knip",
     "check:deps": "syncpack lint",
@@ -18,7 +18,9 @@
     "dev": "node --conditions=@mike-north-tools/source apps/mike-north-tools/src/bin.ts",
     "changeset": "changeset",
     "release": "pnpm run build && changeset publish",
-    "readme": "nx run mike-north-tools:readme"
+    "readme": "nx run mike-north-tools:readme",
+    "bootstrap-npm": "node scripts/bootstrap-npm.ts",
+    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts scripts"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",

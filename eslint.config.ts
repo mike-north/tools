@@ -1,8 +1,9 @@
 import js from "@eslint/js";
+import type { Linter } from "eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-export default defineConfig(
+const config: Linter.Config[] = defineConfig(
   globalIgnores(["**/dist/", "**/coverage/", ".nx/"]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
@@ -27,3 +28,5 @@ export default defineConfig(
     },
   },
 );
+
+export default config;
