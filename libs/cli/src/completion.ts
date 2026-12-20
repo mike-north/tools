@@ -261,7 +261,7 @@ function zshScript(bin: string, nodes: readonly Node[]): string {
   const fn = `_${ident(bin)}`;
   const esc = (text: string): string => text.replaceAll(":", "\\:");
   const zsq = (name: string, description: string): string =>
-    sq(`${esc(name)}:${esc(description)}`);
+    sq(`${esc(name)}:${description}`);
   const enums = enumOptions(nodes);
   return `#compdef ${bin}
 # zsh completion for ${bin}. Load it with: source <(${bin} completion zsh)

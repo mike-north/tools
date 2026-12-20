@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -556,40 +556,51 @@ describe("completion", () => {
   const have = (shell: string): boolean =>
     spawnSync(shell, ["-c", "true"]).status === 0;
 
-  it.each([
-    ["bash", ["-n"]],
-    ["zsh", ["-n"]],
-    ["fish", ["--no-execute"]],
-  ] as const)("generates a script that %s can parse", async (shell, flags) => {
-    if (!have(shell)) return;
-    const { out } = await script(shell);
-    const file = join(mkdtempSync(join(tmpdir(), "completion-")), "script");
-    writeFileSync(file, out);
-    const result = spawnSync(shell, [...flags, file]);
-    expect(result.stderr.toString()).toBe("");
-    expect(result.status).toBe(0);
-  });
-
-  it("completes nested commands and enum values in bash", async () => {
-    if (!have("bash")) return;
-    const { out } = await script("bash");
-    const probe = (words: string[]): string => {
-      const run = spawnSync(
-        "bash",
-        [
-          "-c",
-          `${out}\nCOMP_WORDS=(${words.map((w) => `'${w}'`).join(" ")}); COMP_CWORD=$((\${#COMP_WORDS[@]} - 1)); _t_complete; echo "\${COMPREPLY[*]}"`,
-        ],
-        { encoding: "utf8" },
-      );
-      return run.stdout.trim();
-    };
-    expect(probe(["t", ""])).toBe("greet pkg help completion");
-    expect(probe(["t", "pkg", "trust", ""])).toBe("ensure");
-    expect(probe(["t", "pkg", "trust", "ensure", "--provider", ""])).toBe(
-      "github gitlab",
+  for (const [shell, flag] of [
+    ["bash", "-n"],
+    ["zsh", "-n"],
+    ["fish", "--no-execute"],
+  ] as const) {
+    it.skipIf(!have(shell))(
+      `generates a script that ${shell} can parse`,
+      async () => {
+        const { out } = await script(shell);
+        const dir = mkdtempSync(join(tmpdir(), "completion-"));
+        try {
+          const file = join(dir, "script");
+          writeFileSync(file, out);
+          const result = spawnSync(shell, [flag, file]);
+          expect(result.stderr.toString()).toBe("");
+          expect(result.status).toBe(0);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
     );
-  });
+  }
+
+  it.skipIf(!have("bash"))(
+    "completes nested commands and enum values in bash",
+    async () => {
+      const { out } = await script("bash");
+      const probe = (words: string[]): string => {
+        const run = spawnSync(
+          "bash",
+          [
+            "-c",
+            `${out}\nCOMP_WORDS=(${words.map((w) => `'${w}'`).join(" ")}); COMP_CWORD=$((\${#COMP_WORDS[@]} - 1)); _t_complete; echo "\${COMPREPLY[*]}"`,
+          ],
+          { encoding: "utf8" },
+        );
+        return run.stdout.trim();
+      };
+      expect(probe(["t", ""])).toBe("greet pkg help completion");
+      expect(probe(["t", "pkg", "trust", ""])).toBe("ensure");
+      expect(probe(["t", "pkg", "trust", "ensure", "--provider", ""])).toBe(
+        "github gitlab",
+      );
+    },
+  );
 
   it("keeps the name and description apart for zsh _describe", async () => {
     const { out } = await script("zsh");
