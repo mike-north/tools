@@ -10,6 +10,26 @@
 - No assumptions about the package manager, CI provider or repo layout beyond what the command reads from the project.
 - Commands are idempotent. Running one again when the outcome already holds changes nothing and says so.
 
+## What belongs here
+
+Before building anything, decide where it lives.
+
+| It is...                                                                                                                                     | It belongs in                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A reusable command that replaces a repo-specific script and works from a terminal or from CI                                                 | `mike-north/tools` (here)                                                |
+| A thin wrapper that calls a tools command in GitHub Actions, or pure CI/runner setup that must run before the CLI exists (like `setup-node`) | `mike-north/actions`                                                     |
+| Generating files that the target repo then owns (a new package, a test work area)                                                            | Scaffolding: a generator or template, not a command that runs repeatedly |
+| Knowledge or a procedure for agents, with no code to run                                                                                     | A skill                                                                  |
+
+Checks:
+
+- **Needs the CLI to already be installed?** If the thing must run before the CLI can exist, such as installing Node, pnpm or the CLI itself, it is not a tools command. It is an action.
+- **Consumers use it by reference?** If repos use it with `uses: owner/repo/name@ref` rather than by running a command, it is an action.
+- **Idempotent, and meaningful on every run?** A command can be rerun and reports whether anything changed. Generated files that the repo edits afterwards are scaffolding; rerunning would overwrite the owner's changes.
+- **Only meaningful in one repo?** Keep it in that repo's own scripts.
+
+Worked example: `setup-ts-monorepo` was moved into tools as an Nx generator. It sets up the CI environment for a TypeScript monorepo and consumers use it by reference, like `setup-node`, so it belongs in `mike-north/actions`.
+
 ## Designing a command
 
 Read the `cli-command-design` skill (`.claude/skills/cli-command-design/SKILL.md`) before adding, renaming or reshaping a command, its arguments or its flags.
