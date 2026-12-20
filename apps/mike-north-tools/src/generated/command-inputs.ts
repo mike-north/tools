@@ -201,6 +201,48 @@ export interface NpmTrustEnsureInput {
 }
 
 /**
+ * Input for `mntools release check-first-stable`: Check that no package goes from 0.x to 1.0 by accident
+ *
+ * @remarks
+ * Use when a pull request, version PR or release could move a package out of 0.x, such as a changeset with a major bump, and in CI before anything is published. Not for versions that are already stable.
+ *
+ * Compares each public workspace package's version with the base (the commit where this branch left the repository's default branch, or --base) and fails when a package goes from 0.x to 1.0 or later, or a new package starts at 1.0 or later. Also reads .changeset/*.md and fails when a changeset asks for a major bump on a package still on 0.x, since versioning it would produce 1.0.0. A package named with --allow may go stable. Reads git history, so in CI check out with fetch-depth: 0. After a merge, pass the commit before the push as --base, since the branch point of the default branch is itself. Exits 0 when no unallowed package goes stable, 1 when one does, 2 on a usage error.
+ *
+ * @example
+ * Fails if this branch takes any workspace package from 0.x to 1.0 or later, or has a major changeset for a 0.x package.
+ * ```sh
+ * mntools release check-first-stable
+ * ```
+ *
+ * @example
+ * Compares against origin/release and lets \@scope/core go stable.
+ * ```sh
+ * mntools release check-first-stable --base origin/release --allow @scope/core
+ * ```
+ *
+ * @public
+ */
+export interface ReleaseCheckFirstStableInput {
+  /**
+   * A package that may go stable in this change; repeat for several
+   *
+   * @remarks
+   * Option `--allow`.
+   *
+   * @defaultValue `[]`
+   */
+  readonly allow?: readonly string[];
+
+  /**
+   * Git ref or commit to compare against. Default: the repository's default branch (origin/HEAD, else origin/main or main)
+   *
+   * @remarks
+   * Option `--base`.
+   */
+  readonly base?: string;
+}
+
+/**
  * Input for `mntools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks

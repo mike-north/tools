@@ -28,3 +28,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check
+  # Fails when a change would take a package from 0.x to 1.0 by accident.
+  # Runs the CLI built from this commit, so the guard is tested by CI too.
+  first-stable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Check that no package goes stable by accident
+        env:
+          # A pull request compares with its base. A push (this workflow is
+          # called by release.yml) compares with the commit before the push.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          args=(release check-first-stable)
+          if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ]; then args+=(--base "$BASE"); fi
+          pnpm --silent mntools "${args[@]}"

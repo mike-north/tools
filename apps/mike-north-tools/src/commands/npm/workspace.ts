@@ -5,6 +5,7 @@ import { parse as parseYaml } from "yaml";
 /** The parts of a package.json that `npm claim` reads. */
 export interface Manifest {
   readonly name?: string;
+  readonly version?: string;
   readonly private?: boolean;
   readonly description?: string;
   readonly license?: string;
