@@ -12,6 +12,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
+  readSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -104,8 +105,58 @@ if (user === undefined) {
 }
 console.log(`Logged in to npm as ${user}.\n`);
 
+/**
+ * Whether the registry serves the package. `--prefer-online` skips npm's
+ * cache, which can keep answering 404 for minutes after a first publish.
+ */
 function onNpm(name: string): boolean {
-  return npmQuiet(["view", name, "name"]) !== undefined;
+  return npmQuiet(["view", name, "name", "--prefer-online"]) !== undefined;
+}
+
+/** Asks a one-letter question on the terminal. */
+function ask(question: string, choices: readonly string[]): string {
+  for (;;) {
+    process.stdout.write(`${question} `);
+    const buffer = Buffer.alloc(256);
+    let answer: string;
+    try {
+      const n = readSync(0, buffer, 0, buffer.length, null);
+      answer = buffer.toString("utf8", 0, n).trim().toLowerCase();
+    } catch {
+      return "q";
+    }
+    if (choices.includes(answer)) return answer;
+  }
+}
+
+const POLL_MS = 10_000;
+const POLLS_PER_ROUND = 12;
+
+/**
+ * Waits for a just-published package to show up. New packages can take
+ * several minutes; rather than fail, offer to keep waiting.
+ */
+function waitUntilVisible(name: string): void {
+  for (;;) {
+    process.stdout.write(`   waiting for ${name} to appear on the registry`);
+    for (let i = 0; i < POLLS_PER_ROUND; i++) {
+      if (onNpm(name)) {
+        process.stdout.write(" ✓\n");
+        return;
+      }
+      process.stdout.write(".");
+      sleep(POLL_MS);
+    }
+    process.stdout.write("\n");
+    const choice = ask(
+      `   ${name} is not visible yet. [w]ait ${String((POLL_MS * POLLS_PER_ROUND) / 60_000)} more minutes or [q]uit (re-run later to continue)?`,
+      ["w", "q"],
+    );
+    if (choice === "q")
+      fail(
+        `Stopped while waiting for ${name}. Re-run pnpm setup-npm to continue.`,
+      );
+  }
 }
 
 function publishPlaceholder(manifest: Manifest): void {
@@ -133,15 +184,24 @@ function publishPlaceholder(manifest: Manifest): void {
     if (
       !npmInteractive(["publish", "--access", "public", "--tag", DIST_TAG], dir)
     ) {
-      fail(`Publishing the ${manifest.name} placeholder failed.`);
+      // A publish that already went through but is not visible yet fails
+      // again here (version exists), so offer to wait instead of giving up.
+      const choice = ask(
+        `   Publishing failed. If it was already published, [w]ait for it to appear; or [r]etry, or [q]uit?`,
+        ["w", "r", "q"],
+      );
+      if (choice === "q")
+        fail(`Publishing the ${manifest.name} placeholder failed.`);
+      if (choice === "r") {
+        rmSync(dir, { recursive: true, force: true });
+        publishPlaceholder(manifest);
+        return;
+      }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  // The registry can take a moment before the new package is visible.
-  for (let i = 0; i < 12 && !onNpm(manifest.name); i++) sleep(10_000);
-  if (!onNpm(manifest.name))
-    fail(`${manifest.name} is still not visible on npm after publishing.`);
+  waitUntilVisible(manifest.name);
 }
 
 type TrustState = "ours" | "none" | "other";
