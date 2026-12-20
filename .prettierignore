@@ -5,4 +5,3 @@ coverage/
 CHANGELOG.md
 **/etc/*.api.md
 **/src/generated/
-**/src/generators/*/files/
