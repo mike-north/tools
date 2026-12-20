@@ -1,10 +1,11 @@
 import { Command as Commander, CommanderError, Option } from "commander";
 import type { z } from "zod";
-import type { Command } from "./define-command.ts";
+import type { Command, CommandGroup } from "./define-command.ts";
 import {
   optionSyntax,
   renderCliSkill,
   renderCommandSkill,
+  renderGroupSkill,
   renderReference,
 } from "./docs.ts";
 import { chooseFormat, formatData, formatNames } from "./format.ts";
@@ -20,7 +21,8 @@ export interface CliOptions {
   readonly version: string;
   /** One line describing the whole CLI. */
   readonly description: string;
-  readonly commands: readonly Command[];
+  /** Commands, and groups of commands that share a parent word. */
+  readonly commands: readonly (Command | CommandGroup)[];
 }
 
 /** @public */
@@ -36,6 +38,7 @@ export interface RunContext {
 /** @public */
 export interface Cli {
   readonly name: string;
+  /** Every command, with the commands of each group flattened in. */
   readonly commands: readonly Command[];
   run(argv: readonly string[], context: RunContext): Promise<number>;
   /** Markdown command reference, for the README. */
@@ -72,15 +75,31 @@ function issuesText(issues: readonly z.core.$ZodIssue[]): string {
     .join("\n");
 }
 
+function isGroup(entry: Command | CommandGroup): entry is CommandGroup {
+  return !("definition" in entry);
+}
+
 /** @public */
 export function createCli(options: CliOptions): Cli {
-  const { name: bin, commands } = options;
+  const { name: bin } = options;
+  const groups = options.commands.filter(isGroup);
+  const commands = options.commands.flatMap((entry) =>
+    isGroup(entry) ? entry.commands : [entry],
+  );
   const seen = new Set<string>();
-  for (const command of commands) {
-    const commandName = command.definition.name;
-    if (seen.has(commandName))
-      throw new Error(`Duplicate command: ${commandName}`);
-    seen.add(commandName);
+  for (const entry of options.commands) {
+    const word = isGroup(entry) ? entry.name : entry.definition.name;
+    if (seen.has(word)) throw new Error(`Duplicate command: ${word}`);
+    seen.add(word);
+  }
+  for (const group of groups) {
+    const names = new Set<string>();
+    for (const command of group.commands) {
+      const commandName = command.definition.name;
+      if (names.has(commandName))
+        throw new Error(`Duplicate command: ${group.name} ${commandName}`);
+      names.add(commandName);
+    }
   }
 
   function parse(
@@ -91,6 +110,11 @@ export function createCli(options: CliOptions): Cli {
   ): Parsed {
     if (argv.length === 1 && argv[0] === "--skill") {
       out.stdout(renderCliSkill(bin, options.description, commands));
+      return { kind: "done", code: 0 };
+    }
+    const named = groups.find((g) => g.name === argv[0]);
+    if (named !== undefined && argv.length === 2 && argv[1] === "--skill") {
+      out.stdout(renderGroupSkill(bin, named));
       return { kind: "done", code: 0 };
     }
 
@@ -108,9 +132,27 @@ export function createCli(options: CliOptions): Cli {
       .configureOutput({ writeOut: out.stdout, writeErr: out.stderr })
       .showSuggestionAfterError();
 
+    const parents = new Map<string, Commander>();
+    for (const group of groups) {
+      parents.set(
+        group.name,
+        program
+          .command(group.name)
+          .summary(group.summary)
+          .description(group.description)
+          .helpCommand(false)
+          .addHelpText(
+            "after",
+            `\nRun '${bin} ${group.name} <command> --help' for a command's options and examples.\nRun '${bin} ${group.name} --skill' or '${bin} ${group.name} <command> --skill' for agent instructions.`,
+          ),
+      );
+    }
+
     for (const command of commands) {
-      const { definition, fields } = command;
-      const sub = program
+      const { definition, fields, path } = command;
+      const parent =
+        path.length > 1 ? (parents.get(path[0] ?? "") ?? program) : program;
+      const sub = parent
         .command(definition.name)
         .summary(definition.summary)
         .description(definition.description);
@@ -145,7 +187,7 @@ export function createCli(options: CliOptions): Cli {
           `\nExamples:\n${definition.examples
             .map(
               (e) =>
-                `  $ ${commandLine([bin, definition.name, ...e.args])}\n      ${e.description}`,
+                `  $ ${commandLine([bin, ...path, ...e.args])}\n      ${e.description}`,
             )
             .join("\n")}`,
         )
@@ -180,6 +222,11 @@ export function createCli(options: CliOptions): Cli {
 
     if (argv.length === 0) {
       out.stdout(program.helpInformation());
+      return { kind: "done", code: 0 };
+    }
+    const parent = named === undefined ? undefined : parents.get(named.name);
+    if (parent !== undefined && argv.length === 1) {
+      parent.outputHelp();
       return { kind: "done", code: 0 };
     }
     try {
@@ -224,7 +271,7 @@ export function createCli(options: CliOptions): Cli {
         writeError(
           context,
           format,
-          `invalid arguments for '${definition.name}':\n${issuesText(result.error.issues)}`,
+          `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}`,
           result.error.issues,
           custom,
         );
@@ -272,17 +319,13 @@ export function createCli(options: CliOptions): Cli {
       const problems: string[] = [];
       for (const command of commands) {
         for (const example of command.definition.examples) {
-          const line = commandLine([
-            bin,
-            command.definition.name,
-            ...example.args,
-          ]);
+          const line = commandLine([bin, ...command.path, ...example.args]);
           const captured: string[] = [];
           const sink = (text: string): void => {
             captured.push(text);
           };
           const parsed = parse(
-            [command.definition.name, ...example.args],
+            [...command.path, ...example.args],
             false,
             {},
             {

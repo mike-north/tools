@@ -1,4 +1,4 @@
-import type { Command } from "./define-command.ts";
+import type { Command, CommandGroup } from "./define-command.ts";
 import { commandLine } from "./shell.ts";
 import type { FieldSpec } from "./types.ts";
 
@@ -20,7 +20,7 @@ function usageLine(bin: string, command: Command): string {
   const hasOptions = command.fields.some((f) => !f.positional);
   return [
     bin,
-    command.definition.name,
+    ...command.path,
     ...positionals,
     ...(hasOptions ? ["[options]"] : []),
   ].join(" ");
@@ -56,7 +56,7 @@ function renderCommandMarkdown(
   const positionals = fields.filter((f) => f.positional);
   const options = fields.filter((f) => !f.positional);
   const sections = [
-    heading(level, `\`${bin} ${definition.name}\``),
+    heading(level, `\`${[bin, ...command.path].join(" ")}\``),
     definition.description,
     heading(level + 1, "Usage"),
     `\`\`\`sh\n${usageLine(bin, command)}\n\`\`\``,
@@ -87,7 +87,7 @@ function renderCommandMarkdown(
     definition.examples
       .map(
         (e) =>
-          `${e.description}\n\n\`\`\`sh\n${commandLine([bin, definition.name, ...e.args])}\n\`\`\``,
+          `${e.description}\n\n\`\`\`sh\n${commandLine([bin, ...command.path, ...e.args])}\n\`\`\``,
       )
       .join("\n\n"),
   );
@@ -101,7 +101,7 @@ export function renderCommandSkill(bin: string, command: Command): string {
   const { definition } = command;
   const notes = definition.agentNotes ?? [];
   const parts = [
-    `---\nname: ${bin}-${definition.name}\ndescription: ${definition.summary}\n---`,
+    `---\nname: ${[bin, ...command.path].join("-")}\ndescription: ${definition.summary}\n---`,
     renderCommandMarkdown(bin, command, 1),
     `## Output\n\n${OUTPUT_NOTE}`,
   ];
@@ -111,14 +111,40 @@ export function renderCommandSkill(bin: string, command: Command): string {
   return `${parts.join("\n\n")}\n`;
 }
 
+function commandList(bin: string, commands: readonly Command[]): string {
+  return commands
+    .map((c) => `- \`${[bin, ...c.path].join(" ")}\`: ${c.definition.summary}`)
+    .join("\n");
+}
+
+export function renderGroupSkill(bin: string, group: CommandGroup): string {
+  return `---
+name: ${bin}-${group.name}
+description: ${group.summary}
+---
+
+# \`${bin} ${group.name}\`
+
+${group.description}
+
+## Commands
+
+${commandList(bin, group.commands)}
+
+Run \`${bin} ${group.name} <command> --skill\` for how to use a command, or \`${bin} ${group.name} <command> --help\` for its options.
+
+## Output
+
+${OUTPUT_NOTE}
+`;
+}
+
 export function renderCliSkill(
   bin: string,
   description: string,
   commands: readonly Command[],
 ): string {
-  const list = commands
-    .map((c) => `- \`${bin} ${c.definition.name}\`: ${c.definition.summary}`)
-    .join("\n");
+  const list = commandList(bin, commands);
   return `---
 name: ${bin}
 description: ${description}

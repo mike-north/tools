@@ -10,7 +10,13 @@ export type {
   OutputFormat,
   ReleaseTag,
 } from "./types.ts";
-export { defineCommand, type Command } from "./define-command.ts";
+export {
+  defineCommand,
+  defineCommandGroup,
+  type Command,
+  type CommandGroup,
+  type CommandGroupDefinition,
+} from "./define-command.ts";
 export {
   createCli,
   type Cli,

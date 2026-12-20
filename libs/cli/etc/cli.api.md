@@ -9,7 +9,6 @@ import { z } from 'zod';
 // @public (undocumented)
 export interface Cli {
     checkExamples(): string[];
-    // (undocumented)
     readonly commands: readonly Command[];
     inputTypes(): string;
     // (undocumented)
@@ -21,8 +20,7 @@ export interface Cli {
 
 // @public (undocumented)
 export interface CliOptions {
-    // (undocumented)
-    readonly commands: readonly Command[];
+    readonly commands: readonly (Command | CommandGroup)[];
     readonly description: string;
     readonly name: string;
     // (undocumented)
@@ -35,6 +33,7 @@ export interface Command {
     readonly definition: CommandDefinition<InputSchema, unknown>;
     // (undocumented)
     readonly fields: readonly FieldSpec[];
+    readonly path: readonly string[];
 }
 
 // @public (undocumented)
@@ -67,6 +66,25 @@ export interface CommandDefinition<S extends InputSchema, T> {
     readonly summary: string;
 }
 
+// @public
+export interface CommandGroup {
+    readonly commands: readonly Command[];
+    // (undocumented)
+    readonly description: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly summary: string;
+}
+
+// @public (undocumented)
+export interface CommandGroupDefinition {
+    readonly commands: readonly [Command, ...Command[]];
+    readonly description: string;
+    readonly name: string;
+    readonly summary: string;
+}
+
 // @public (undocumented)
 export function createCli(options: CliOptions): Cli;
 
@@ -81,6 +99,9 @@ export interface CustomFormat<T> {
 
 // @public
 export function defineCommand<S extends InputSchema, T>(definition: CommandDefinition<S, T>): Command;
+
+// @public
+export function defineCommandGroup(definition: CommandGroupDefinition): CommandGroup;
 
 // @public
 export interface Example {

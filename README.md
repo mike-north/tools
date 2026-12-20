@@ -59,6 +59,49 @@ Prints the report as JSON.
 mike-north-tools doctor --format json
 ```
 
+### `mike-north-tools npm claim`
+
+Publishes a placeholder (0.0.0-development.0, dist-tag development) for each public workspace package that is not on npm yet, then waits until the registry serves it. With --add-trusted-publisher, also adds a GitHub Actions trusted publisher (repository from package.json, workflow release.yml) to each package that has no matching one, including packages claimed before, and verifies it with npm trust list. A package can have more than one trusted publisher config; a matching one is a config for the same repository and workflow file. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run: finished steps are skipped. Exits 0 when every package is ready, 1 when one is not, 2 on a usage error. Needs npm 11.15 or later for npm trust; an older npm runs through npx npm@latest.
+
+#### Usage
+
+```sh
+mike-north-tools npm claim [packages...] [options]
+```
+
+#### Arguments
+
+- `[packages...]`: Package names to limit to. Default: every public package in the workspace (default: [])
+
+#### Options
+
+- `--add-trusted-publisher`: Also add a GitHub Actions trusted publisher to each package that has no matching one, claimed now or before (default: false)
+- `--repo <repo>`: GitHub repository (owner/name) to trust. Default: from each package's package.json repository, then the workspace root's
+- `--workflow <workflow>`: Workflow file under .github/workflows that publishes (default: "release.yml")
+- `--environment <environment>`: GitHub Actions environment the publishing job runs in
+- `--check`: Report what is claimed and trusted; change nothing (default: false)
+- `--wait-minutes <waitMinutes>`: Without a terminal to ask on, how long to wait for a newly published package to appear before failing (default: 10)
+
+#### Examples
+
+Claims every public workspace package that is not on npm yet.
+
+```sh
+mike-north-tools npm claim
+```
+
+Claims unclaimed packages, then adds the GitHub trusted publisher for release.yml to every package that lacks it.
+
+```sh
+mike-north-tools npm claim --add-trusted-publisher
+```
+
+Reports whether @scope/new-lib is claimed and has the trusted publisher, without changing anything.
+
+```sh
+mike-north-tools npm claim @scope/new-lib --add-trusted-publisher --check
+```
+
 ### `mike-north-tools skill-audit`
 
 Scans every file under a skills folder (default .claude/skills) for secrets, with rules from mazen160/secrets-patterns-db fetched at a pinned commit and cached per user, never written to the repo. Findings name the file, line and rule, never the matched text. Binary files, files over 512 KB, .git and node_modules are skipped. With --transient, also asks a model to flag task lists, dated status and other transient wording in the Markdown; those are warnings only. Exits 0 when clean, 1 when a possible secret is found, 2 on a usage or runtime error, including when the rules cannot be fetched.

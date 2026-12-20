@@ -23,6 +23,100 @@
 export type DoctorInput = Record<string, never>;
 
 /**
+ * Input for `mike-north-tools npm claim`: Claim every unclaimed npm name in the workspace
+ *
+ * @remarks
+ * Publishes a placeholder (0.0.0-development.0, dist-tag development) for each public workspace package that is not on npm yet, then waits until the registry serves it. With --add-trusted-publisher, also adds a GitHub Actions trusted publisher (repository from package.json, workflow release.yml) to each package that has no matching one, including packages claimed before, and verifies it with npm trust list. A package can have more than one trusted publisher config; a matching one is a config for the same repository and workflow file. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run: finished steps are skipped. Exits 0 when every package is ready, 1 when one is not, 2 on a usage error. Needs npm 11.15 or later for npm trust; an older npm runs through npx npm\@latest.
+ *
+ * @example
+ * Claims every public workspace package that is not on npm yet.
+ * ```sh
+ * mike-north-tools npm claim
+ * ```
+ *
+ * @example
+ * Claims unclaimed packages, then adds the GitHub trusted publisher for release.yml to every package that lacks it.
+ * ```sh
+ * mike-north-tools npm claim --add-trusted-publisher
+ * ```
+ *
+ * @example
+ * Reports whether \@scope/new-lib is claimed and has the trusted publisher, without changing anything.
+ * ```sh
+ * mike-north-tools npm claim @scope/new-lib --add-trusted-publisher --check
+ * ```
+ *
+ * @public
+ */
+export interface NpmClaimInput {
+  /**
+   * Package names to limit to. Default: every public package in the workspace
+   *
+   * @remarks
+   * Positional argument 1 (variadic).
+   *
+   * @defaultValue `[]`
+   */
+  readonly packages?: readonly string[];
+
+  /**
+   * Also add a GitHub Actions trusted publisher to each package that has no matching one, claimed now or before
+   *
+   * @remarks
+   * Option `--add-trusted-publisher`.
+   *
+   * @defaultValue `false`
+   */
+  readonly addTrustedPublisher?: boolean;
+
+  /**
+   * GitHub repository (owner/name) to trust. Default: from each package's package.json repository, then the workspace root's
+   *
+   * @remarks
+   * Option `--repo`.
+   */
+  readonly repo?: string;
+
+  /**
+   * Workflow file under .github/workflows that publishes
+   *
+   * @remarks
+   * Option `--workflow`.
+   *
+   * @defaultValue `"release.yml"`
+   */
+  readonly workflow?: string;
+
+  /**
+   * GitHub Actions environment the publishing job runs in
+   *
+   * @remarks
+   * Option `--environment`.
+   */
+  readonly environment?: string;
+
+  /**
+   * Report what is claimed and trusted; change nothing
+   *
+   * @remarks
+   * Option `--check`.
+   *
+   * @defaultValue `false`
+   */
+  readonly check?: boolean;
+
+  /**
+   * Without a terminal to ask on, how long to wait for a newly published package to appear before failing
+   *
+   * @remarks
+   * Option `--wait-minutes`.
+   *
+   * @defaultValue `10`
+   */
+  readonly waitMinutes?: number;
+}
+
+/**
  * Input for `mike-north-tools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks
