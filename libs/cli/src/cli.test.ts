@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createCli, type RunContext } from "./create-cli.ts";
+import { createCli, type Cli, type RunContext } from "./create-cli.ts";
 import { defineCommand, defineCommandGroup } from "./define-command.ts";
 
 const greet = defineCommand({
@@ -59,6 +59,12 @@ async function run(argv: string[], isAgent = false) {
   };
   const code = await cli.run(argv, context);
   return { code, out: out.join(""), err: err.join("") };
+}
+
+function pageOf(cli: Cli, path: string): string {
+  const command = cli.commands.find((c) => c.path.join(" ") === path);
+  if (!command) throw new Error(`no command ${path}`);
+  return cli.referencePage(command);
 }
 
 describe("createCli", () => {
@@ -296,7 +302,7 @@ describe("custom formats and errors", () => {
   });
 
   it("documents custom formats", () => {
-    expect(ciCli.reference()).toContain(
+    expect(pageOf(ciCli, "check")).toContain(
       "- `--format ci`: One line per problem, for CI logs.",
     );
   });
@@ -376,7 +382,10 @@ describe("command groups", () => {
   it("shows the full path in examples and docs", async () => {
     const { out } = await runGrouped(["pkg", "claim", "--help"]);
     expect(out).toContain("$ t pkg claim --loud");
-    expect(grouped.reference()).toContain("### `t pkg claim`");
+    expect(pageOf(grouped, "pkg claim")).toContain("# `t pkg claim`");
+    expect(grouped.referenceTable((c) => `${c.path.join("/")}.md`)).toContain(
+      "[`t pkg claim`](pkg/claim.md)",
+    );
     expect(grouped.inputTypes()).toContain("export interface PkgClaimInput");
     expect(grouped.checkExamples()).toEqual([]);
   });
@@ -456,7 +465,9 @@ describe("command groups", () => {
     out.length = 0;
     await nested.run(["outer", "inner", "--skill"], context());
     expect(out.join("")).toContain("- `t outer inner deep`: Run deep");
-    expect(nested.reference()).toContain("### `t outer inner deep`");
+    expect(nested.referenceTable((c) => `${c.path.join("/")}.md`)).toContain(
+      "[`t outer inner deep`](outer/inner/deep.md)",
+    );
     expect(nested.inputTypes()).toContain("OuterInnerDeepInput");
     expect(nested.checkExamples()).toEqual([]);
   });

@@ -13,7 +13,8 @@ export interface Cli {
     inputTypes(): string;
     // (undocumented)
     readonly name: string;
-    reference(): string;
+    referencePage(command: Command): string;
+    referenceTable(link: (command: Command) => string): string;
     // (undocumented)
     run(argv: readonly string[], context: RunContext): Promise<number>;
 }

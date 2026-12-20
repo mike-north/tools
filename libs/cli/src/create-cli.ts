@@ -11,7 +11,8 @@ import {
   renderCliSkill,
   renderCommandSkill,
   renderGroupSkill,
-  renderReference,
+  renderCommandPage,
+  renderReferenceTable,
 } from "./docs.ts";
 import { chooseFormat, formatData, formatNames } from "./format.ts";
 import { renderInputTypes } from "./input-types.ts";
@@ -52,8 +53,10 @@ export interface Cli {
   /** Every command, with the commands of each group flattened in. */
   readonly commands: readonly Command[];
   run(argv: readonly string[], context: RunContext): Promise<number>;
-  /** Markdown command reference, for the README. */
-  reference(): string;
+  /** Markdown table of every command, for the README. `link` gives each row's page. */
+  referenceTable(link: (command: Command) => string): string;
+  /** Markdown reference page for one command. */
+  referencePage(command: Command): string;
   /** TypeScript input interfaces for every command, for API Extractor. */
   inputTypes(): string;
   /** Problems with the commands' examples: each must parse and validate. */
@@ -330,8 +333,12 @@ export function createCli(options: CliOptions): Cli {
       }
     },
 
-    reference() {
-      return renderReference(bin, commands);
+    referenceTable(link) {
+      return renderReferenceTable(bin, commands, link);
+    },
+
+    referencePage(command) {
+      return renderCommandPage(bin, command);
     },
 
     inputTypes() {
