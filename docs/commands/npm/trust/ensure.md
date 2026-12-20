@@ -1,4 +1,4 @@
-# `mike-north-tools npm trust ensure`
+# `mntools npm trust ensure`
 
 Make sure packages trust a CI workflow to publish them. Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.
 
@@ -7,7 +7,7 @@ For each named package (or every public workspace package with --all) that is on
 ## Usage
 
 ```sh
-mike-north-tools npm trust ensure [packages...] [options]
+mntools npm trust ensure [packages...] [options]
 ```
 
 ## Arguments
@@ -28,17 +28,17 @@ mike-north-tools npm trust ensure [packages...] [options]
 Makes every public workspace package trust this repository's release.yml workflow.
 
 ```sh
-mike-north-tools npm trust ensure --all
+mntools npm trust ensure --all
 ```
 
 Reports which packages already trust release.yml and which would get it, changing nothing.
 
 ```sh
-mike-north-tools npm trust ensure --all --dry-run
+mntools npm trust ensure --all --dry-run
 ```
 
 Makes @scope/new-lib trust two workflows in acme/tools, both running in the npm environment.
 
 ```sh
-mike-north-tools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
+mntools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
 ```

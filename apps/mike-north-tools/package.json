@@ -11,7 +11,7 @@
   },
   "type": "module",
   "bin": {
-    "mike-north-tools": "./dist/bin.mjs"
+    "mntools": "./dist/bin.mjs"
   },
   "exports": {
     ".": {

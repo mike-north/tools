@@ -94,7 +94,7 @@ function bootstrapCommand() {
     agentNotes: [
       "Publishing needs the package owner's npm login and 2FA in a browser. Run it in the owner's terminal, not unattended.",
       "If a run stops while waiting for a new package to appear, re-run the same command; it picks up where it left off.",
-      "Run `mike-north-tools npm trust ensure` afterwards to add the trusted publisher.",
+      "Run `mntools npm trust ensure` afterwards to add the trusted publisher.",
     ],
     errorExitCode: 2,
     run: (

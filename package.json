@@ -18,9 +18,9 @@
     "dev": "node --conditions=@mike-north-tools/source apps/mike-north-tools/src/bin.ts",
     "changeset": "changeset",
     "release": "pnpm run build && changeset publish",
-    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts scripts",
+    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts",
     "generate": "nx run mike-north-tools:generate",
-    "setup-npm": "node scripts/setup-npm.ts"
+    "mntools": "node apps/mike-north-tools/dist/bin.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",

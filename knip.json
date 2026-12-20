@@ -4,9 +4,6 @@
     "apps/*": {
       "entry": ["scripts/*.ts"],
       "ignore": ["src/generators/*/files/**"]
-    },
-    ".": {
-      "entry": ["scripts/*.ts"]
     }
   }
 }

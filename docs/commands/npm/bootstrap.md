@@ -1,4 +1,4 @@
-# `mike-north-tools npm bootstrap`
+# `mntools npm bootstrap`
 
 Make sure workspace packages exist on npm. Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.
 
@@ -7,7 +7,7 @@ Publishes a placeholder (0.0.0-development.0) for each named package, or with --
 ## Usage
 
 ```sh
-mike-north-tools npm bootstrap [packages...] [options]
+mntools npm bootstrap [packages...] [options]
 ```
 
 ## Arguments
@@ -26,17 +26,17 @@ mike-north-tools npm bootstrap [packages...] [options]
 Publishes a placeholder for every public workspace package that is not on npm yet.
 
 ```sh
-mike-north-tools npm bootstrap --all-missing-packages
+mntools npm bootstrap --all-missing-packages
 ```
 
 Lists which public workspace packages are on npm and which would be created, publishing nothing.
 
 ```sh
-mike-north-tools npm bootstrap --all-missing-packages --dry-run
+mntools npm bootstrap --all-missing-packages --dry-run
 ```
 
 Publishes a placeholder for @scope/new-lib only, under the next dist-tag.
 
 ```sh
-mike-north-tools npm bootstrap @scope/new-lib --tag next
+mntools npm bootstrap @scope/new-lib --tag next
 ```
