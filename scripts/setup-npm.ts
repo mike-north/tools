@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 const PLACEHOLDER_VERSION = "0.0.0-development.0";
-const DIST_TAG = "bootstrap";
+const DIST_TAG = "development";
 const WORKFLOW = "release.yml";
 const REPO = "mike-north/tools";
 /** `npm trust` needs this npm version or later. */
@@ -139,7 +139,7 @@ function publishPlaceholder(manifest: Manifest): void {
     rmSync(dir, { recursive: true, force: true });
   }
   // The registry can take a moment before the new package is visible.
-  for (let i = 0; i < 30 && !onNpm(manifest.name); i++) sleep(2000);
+  for (let i = 0; i < 12 && !onNpm(manifest.name); i++) sleep(10_000);
   if (!onNpm(manifest.name))
     fail(`${manifest.name} is still not visible on npm after publishing.`);
 }

@@ -122,6 +122,6 @@ Source runs through the `@mike-north-tools/source` export condition, so workspac
 
 ## Releasing
 
-Once per new public package, run `pnpm setup-npm` on a machine where you can sign in to npm. It logs in if needed, publishes a `0.0.0-development.0` placeholder (dist-tag `bootstrap`) for packages not yet on npm, adds the `mike-north/tools` → `release.yml` trusted publisher, and verifies it. Only npm's browser login and 2FA prompts need you. `pnpm setup-npm --check` reports status without changing anything.
+Once per new public package, run `pnpm setup-npm` on a machine where you can sign in to npm. It logs in if needed, publishes a `0.0.0-development.0` placeholder (dist-tag `development`) for packages not yet on npm, adds the `mike-north/tools` → `release.yml` trusted publisher, and verifies it. Only npm's browser login and 2FA prompts need you. `pnpm setup-npm --check` reports status without changing anything.
 
 Add a changeset with `pnpm changeset`. On `main`, the release workflow opens a version PR; merging it publishes to npm with trusted publishing (OIDC, no token) and provenance.
