@@ -1,5 +1,20 @@
 # mike-north-tools
 
+## 0.2.0
+
+### Minor Changes
+
+- cbfb09d: Add `mike-north-tools npm bootstrap` (publishes a placeholder for workspace packages that are not on npm, waits until the registry serves them) and `mike-north-tools npm trust ensure` (adds a GitHub Actions trusted publisher per workflow file, beside any existing ones). `@mike-north-tools/cli` gains `defineCommandGroup` for nested subcommands (`bin <group> <command>`).
+- ff0ef3a: Add `mntools release check-first-stable`, which fails when a change would take a workspace package from 0.x to 1.0 or later: a package whose version crosses 1.0 against the base, a new package that starts at 1.0, or a changeset with a `major` bump on a 0.x package. `--allow <package>` lets a named package go stable on purpose.
+- e440e7d: Rename the installed command from `mike-north-tools` to `mntools`. The npm package is still `mike-north-tools`, so `npm install -g mike-north-tools` and `npx mike-north-tools skill-audit` keep working (a package with one bin runs it whatever its name). The old `mike-north-tools` bin is not kept as an alias. Global installs hand off to a project's local copy only when that copy also ships the `mntools` bin.
+- d682d20: Add `mntools completion <bash|zsh|fish>`, which prints a tab-completion script for commands, nested groups, options and enum values. `createCli` generates it from the command definitions, so every command completes without extra work, and reserves `completion` and `help` as top-level command names. A CLI built with `createCli` that already has a top-level command or group with either name must rename it.
+
+### Patch Changes
+
+- Updated dependencies [cbfb09d]
+- Updated dependencies [d682d20]
+  - @mike-north-tools/cli@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
