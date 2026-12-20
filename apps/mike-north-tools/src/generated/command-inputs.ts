@@ -1,7 +1,7 @@
 // Generated from the command definitions by `pnpm generate`. Do not edit.
 
 /**
- * Input for `mike-north-tools doctor`: Show which copy of the CLI is running and how it was chosen
+ * Input for `mntools doctor`: Show which copy of the CLI is running and how it was chosen
  *
  * @remarks
  * Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.
@@ -11,13 +11,13 @@
  * @example
  * Prints the report as text, or as TOON when an agent runs it.
  * ```sh
- * mike-north-tools doctor
+ * mntools doctor
  * ```
  *
  * @example
  * Prints the report as JSON.
  * ```sh
- * mike-north-tools doctor --format json
+ * mntools doctor --format json
  * ```
  *
  * @public
@@ -25,7 +25,7 @@
 export type DoctorInput = Record<string, never>;
 
 /**
- * Input for `mike-north-tools npm bootstrap`: Make sure workspace packages exist on npm
+ * Input for `mntools npm bootstrap`: Make sure workspace packages exist on npm
  *
  * @remarks
  * Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.
@@ -35,19 +35,19 @@ export type DoctorInput = Record<string, never>;
  * @example
  * Publishes a placeholder for every public workspace package that is not on npm yet.
  * ```sh
- * mike-north-tools npm bootstrap --all-missing-packages
+ * mntools npm bootstrap --all-missing-packages
  * ```
  *
  * @example
  * Lists which public workspace packages are on npm and which would be created, publishing nothing.
  * ```sh
- * mike-north-tools npm bootstrap --all-missing-packages --dry-run
+ * mntools npm bootstrap --all-missing-packages --dry-run
  * ```
  *
  * @example
  * Publishes a placeholder for \@scope/new-lib only, under the next dist-tag.
  * ```sh
- * mike-north-tools npm bootstrap @scope/new-lib --tag next
+ * mntools npm bootstrap @scope/new-lib --tag next
  * ```
  *
  * @public
@@ -105,7 +105,7 @@ export interface NpmBootstrapInput {
 }
 
 /**
- * Input for `mike-north-tools npm trust ensure`: Make sure packages trust a CI workflow to publish them
+ * Input for `mntools npm trust ensure`: Make sure packages trust a CI workflow to publish them
  *
  * @remarks
  * Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.
@@ -115,19 +115,19 @@ export interface NpmBootstrapInput {
  * @example
  * Makes every public workspace package trust this repository's release.yml workflow.
  * ```sh
- * mike-north-tools npm trust ensure --all
+ * mntools npm trust ensure --all
  * ```
  *
  * @example
  * Reports which packages already trust release.yml and which would get it, changing nothing.
  * ```sh
- * mike-north-tools npm trust ensure --all --dry-run
+ * mntools npm trust ensure --all --dry-run
  * ```
  *
  * @example
  * Makes \@scope/new-lib trust two workflows in acme/tools, both running in the npm environment.
  * ```sh
- * mike-north-tools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
+ * mntools npm trust ensure @scope/new-lib --repository acme/tools --workflow release.yml canary.yml --environment npm
  * ```
  *
  * @public
@@ -201,7 +201,7 @@ export interface NpmTrustEnsureInput {
 }
 
 /**
- * Input for `mike-north-tools skill-audit`: Scan a skills folder for secrets before it is committed
+ * Input for `mntools skill-audit`: Scan a skills folder for secrets before it is committed
  *
  * @remarks
  * Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.
@@ -211,19 +211,19 @@ export interface NpmTrustEnsureInput {
  * @example
  * Scans .claude/skills with the high-confidence rules at the pinned commit.
  * ```sh
- * mike-north-tools skill-audit
+ * mntools skill-audit
  * ```
  *
  * @example
  * Scans ./skills with medium- and high-confidence rules and prints JSON.
  * ```sh
- * mike-north-tools skill-audit skills --min-confidence medium --format json
+ * mntools skill-audit skills --min-confidence medium --format json
  * ```
  *
  * @example
  * Also flags transient content with a model, and prints GitHub workflow annotations.
  * ```sh
- * mike-north-tools skill-audit --transient --format github
+ * mntools skill-audit --transient --format github
  * ```
  *
  * @public

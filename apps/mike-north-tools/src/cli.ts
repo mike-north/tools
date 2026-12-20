@@ -4,7 +4,7 @@ import { npmCommands } from "./commands/npm/index.ts";
 import { skillAuditCommand } from "./commands/skill-audit/index.ts";
 import { readPackageInfo } from "./package-info.ts";
 
-export const BIN = "mike-north-tools";
+export const BIN = "mntools";
 
 export function buildCli(): Cli {
   const self = readPackageInfo();

@@ -2,7 +2,7 @@
 
 ## What this repo is for
 
-`mike-north-tools` replaces hard-coded, repo-specific scripts with reusable commands that work across many projects. A command earns its place by working beyond the narrowest case anyone can imagine today.
+`mike-north-tools` (bin: `mntools`) replaces hard-coded, repo-specific scripts with reusable commands that work across many projects. A command earns its place by working beyond the narrowest case anyone can imagine today.
 
 - Design from the problem, not from an existing script. When a command starts from one of Mike's scripts or skills, work out what outcome the script was after, then design a command with the right semantics for that outcome. Do not port the script line by line.
 - Parameterize every repo-specific value: repository, workflow file, branch, registry, paths, package names. Detect a sensible default from the project (package.json, git remote, workspace config) and accept an option that overrides it.

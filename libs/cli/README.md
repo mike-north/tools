@@ -1,6 +1,6 @@
 # @mike-north-tools/cli
 
-`defineCommand` and `createCli`: the command conventions behind [`mike-north-tools`](https://github.com/mike-north/tools). Commander parses, Zod validates, output is human text, JSON or TOON.
+`defineCommand` and `createCli`: the command conventions behind [`mntools`](https://github.com/mike-north/tools). Commander parses, Zod validates, output is human text, JSON or TOON.
 
 ```ts
 import { createCli, defineCommand } from "@mike-north-tools/cli";

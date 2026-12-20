@@ -37,10 +37,10 @@ The earlier `npm claim --enable-trusted-publishing` failed this check: it needed
 
 ```sh
 # Outcome 1: publish an initial placeholder for workspace packages not on npm yet
-mike-north-tools npm bootstrap [package...] [--all-missing-packages] [--tag development] [--dry-run]
+mntools npm bootstrap [package...] [--all-missing-packages] [--tag development] [--dry-run]
 
 # Outcome 2: make sure each package trusts the given workflow to publish it
-mike-north-tools npm trust ensure [package...] [--all] \
+mntools npm trust ensure [package...] [--all] \
   [--provider github] [--repository owner/name] [--workflow release.yml] \
   [--environment name] [--dry-run]
 ```
