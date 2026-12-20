@@ -187,3 +187,16 @@ describe("defineCommand", () => {
     ).toThrow("Duplicate command: greet");
   });
 });
+
+describe("inputTypes", () => {
+  it("renders an interface per command with TSDoc from the schema", () => {
+    const out = cli.inputTypes();
+    expect(out).toContain("export interface GreetInput {");
+    expect(out).toContain("  readonly names: readonly string[];");
+    expect(out).toContain("  readonly times?: number;");
+    expect(out).toContain("   * How many times to greet each person");
+    expect(out).toContain("   * @defaultValue `1`");
+    expect(out).toContain(" * t greet Ada Grace --times 2 --shout");
+    expect(out).toContain(" * @public");
+  });
+});

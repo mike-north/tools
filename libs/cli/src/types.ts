@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+/** @public */
 export type OutputFormat = "human" | "json" | "toon";
 
 export const OUTPUT_FORMATS: readonly OutputFormat[] = [
@@ -8,7 +9,11 @@ export const OUTPUT_FORMATS: readonly OutputFormat[] = [
   "toon",
 ];
 
-/** One way to invoke a command, and what it does when invoked that way. */
+/**
+ * One way to invoke a command, and what it does when invoked that way.
+ *
+ * @public
+ */
 export interface Example {
   /** Arguments after the subcommand name, e.g. `["--staged"]`. */
   readonly args: readonly string[];
@@ -16,17 +21,27 @@ export interface Example {
   readonly description: string;
 }
 
-/** At least two examples are required. */
+/**
+ * At least two examples are required.
+ *
+ * @public
+ */
 export type Examples = readonly [Example, Example, ...Example[]];
 
+/** @public */
 export type InputSchema = z.ZodObject;
 
+/** @public */
+export type ReleaseTag = "public" | "beta" | "alpha";
+
+/** @public */
 export interface CommandContext {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly format: OutputFormat;
 }
 
+/** @public */
 export interface CommandDefinition<S extends InputSchema, T> {
   /** Subcommand name, as typed after the bin name. Kebab case. */
   readonly name: string;
@@ -42,6 +57,11 @@ export interface CommandDefinition<S extends InputSchema, T> {
    */
   readonly input: S;
   readonly positionals?: readonly (keyof z.output<S> & string)[];
+  /**
+   * API Extractor release tag for the generated input interface.
+   * Defaults to `public`.
+   */
+  readonly releaseTag?: ReleaseTag;
   /** Guidance for agents, rendered into `--skill`. */
   readonly agentNotes?: readonly string[];
   run(input: z.output<S>, context: CommandContext): T | Promise<T>;
@@ -51,8 +71,10 @@ export interface CommandDefinition<S extends InputSchema, T> {
   exitCode?(data: T): number;
 }
 
+/** @public */
 export type FieldKind = "string" | "number" | "boolean" | "enum";
 
+/** Parsed description of one input field. @public */
 export interface FieldSpec {
   readonly key: string;
   readonly flag: string;

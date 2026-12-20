@@ -14,6 +14,10 @@
     "mike-north-tools": "./dist/bin.mjs"
   },
   "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -31,8 +35,10 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
-    "readme": "node --conditions=@mike-north-tools/source scripts/readme.ts",
-    "readme:check": "node --conditions=@mike-north-tools/source scripts/readme.ts --check"
+    "generate": "node --conditions=@mike-north-tools/source scripts/generate.ts",
+    "generate:check": "node --conditions=@mike-north-tools/source scripts/generate.ts --check",
+    "api": "api-extractor run",
+    "api:fix": "api-extractor run --local"
   },
   "dependencies": {
     "@mike-north-tools/cli": "workspace:*",

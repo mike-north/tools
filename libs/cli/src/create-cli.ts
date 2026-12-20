@@ -8,10 +8,12 @@ import {
   renderReference,
 } from "./docs.ts";
 import { defaultFormat, formatData } from "./format.ts";
+import { renderInputTypes } from "./input-types.ts";
 import { coerce } from "./schema-fields.ts";
 import { commandLine } from "./shell.ts";
 import { OUTPUT_FORMATS, type OutputFormat } from "./types.ts";
 
+/** @public */
 export interface CliOptions {
   /** Bin name. */
   readonly name: string;
@@ -21,6 +23,7 @@ export interface CliOptions {
   readonly commands: readonly Command[];
 }
 
+/** @public */
 export interface RunContext {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -30,12 +33,15 @@ export interface RunContext {
   readonly stderr: (text: string) => void;
 }
 
+/** @public */
 export interface Cli {
   readonly name: string;
   readonly commands: readonly Command[];
   run(argv: readonly string[], context: RunContext): Promise<number>;
   /** Markdown command reference, for the README. */
   reference(): string;
+  /** TypeScript input interfaces for every command, for API Extractor. */
+  inputTypes(): string;
   /** Problems with the commands' examples: each must parse and validate. */
   checkExamples(): string[];
 }
@@ -66,6 +72,7 @@ function issuesText(issues: readonly z.core.$ZodIssue[]): string {
     .join("\n");
 }
 
+/** @public */
 export function createCli(options: CliOptions): Cli {
   const { name: bin, commands } = options;
   const seen = new Set<string>();
@@ -233,6 +240,10 @@ export function createCli(options: CliOptions): Cli {
 
     reference() {
       return renderReference(bin, commands);
+    },
+
+    inputTypes() {
+      return renderInputTypes(bin, commands);
     },
 
     checkExamples() {

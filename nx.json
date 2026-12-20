@@ -31,6 +31,16 @@
     "test": {
       "inputs": ["default", "^production"],
       "cache": true
+    },
+    "api": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "production",
+        "{projectRoot}/api-extractor.json",
+        "{workspaceRoot}/api-extractor.base.json",
+        "{projectRoot}/etc/**/*"
+      ],
+      "cache": true
     }
   }
 }

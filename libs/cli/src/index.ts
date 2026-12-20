@@ -3,8 +3,11 @@ export type {
   CommandDefinition,
   Example,
   Examples,
+  FieldKind,
+  FieldSpec,
   InputSchema,
   OutputFormat,
+  ReleaseTag,
 } from "./types.ts";
 export { defineCommand, type Command } from "./define-command.ts";
 export {

@@ -32,7 +32,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "vitest run"
+    "test": "vitest run",
+    "api": "api-extractor run",
+    "api:fix": "api-extractor run --local"
   },
   "dependencies": {
     "@toon-format/toon": "^4.4.0",

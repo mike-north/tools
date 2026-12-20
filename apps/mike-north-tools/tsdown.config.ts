@@ -1,9 +1,9 @@
 import { defineConfig, type UserConfig } from "tsdown";
 
 const config: UserConfig = defineConfig({
-  entry: ["src/bin.ts"],
+  entry: ["src/bin.ts", "src/index.ts"],
   platform: "node",
-  dts: false,
+  dts: true,
 });
 
 export default config;

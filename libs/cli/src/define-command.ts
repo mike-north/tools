@@ -1,7 +1,11 @@
 import { describeFields } from "./schema-fields.ts";
 import type { CommandDefinition, FieldSpec, InputSchema } from "./types.ts";
 
-/** A command after its definition has been checked. */
+/**
+ * A command after its definition has been checked.
+ *
+ * @public
+ */
 export interface Command {
   readonly definition: CommandDefinition<InputSchema, unknown>;
   readonly fields: readonly FieldSpec[];
@@ -18,6 +22,8 @@ function requireText(commandName: string, label: string, value: string): void {
 /**
  * Defines a subcommand. Throws if it is not self-documenting: every
  * field needs a description, and there must be at least two examples.
+ *
+ * @public
  */
 export function defineCommand<S extends InputSchema, T>(
   definition: CommandDefinition<S, T>,

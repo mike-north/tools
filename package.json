@@ -9,22 +9,23 @@
   },
   "scripts": {
     "build": "nx run-many -t build",
-    "check": "nx run-many -t typecheck lint test readme:check && pnpm run check:root && pnpm run check:format && pnpm run check:knip && pnpm run check:deps",
+    "check": "nx run-many -t typecheck lint test generate:check api && pnpm run check:root && pnpm run check:format && pnpm run check:knip && pnpm run check:deps",
     "check:format": "prettier --check .",
     "check:knip": "knip",
     "check:deps": "syncpack lint",
-    "fix": "nx run-many -t lint:fix readme && prettier --write . && syncpack fix",
+    "fix": "nx run-many -t lint:fix generate api:fix && prettier --write . && syncpack fix",
     "test": "nx run-many -t test",
     "dev": "node --conditions=@mike-north-tools/source apps/mike-north-tools/src/bin.ts",
     "changeset": "changeset",
     "release": "pnpm run build && changeset publish",
-    "readme": "nx run mike-north-tools:readme",
     "bootstrap-npm": "node scripts/bootstrap-npm.ts",
-    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts scripts"
+    "check:root": "tsc -p tsconfig.json && eslint eslint.config.ts scripts",
+    "generate": "nx run mike-north-tools:generate"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.61.1",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "knip": "^6.57.0",
