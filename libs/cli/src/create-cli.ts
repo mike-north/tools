@@ -348,6 +348,7 @@ export function createCli(options: CliOptions): Cli {
           context,
           format,
           `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}\nRun '${[bin, ...command.path].join(" ")} --help' for usage.`,
+          undefined,
           custom,
         );
         return USAGE_ERROR;

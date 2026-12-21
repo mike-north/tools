@@ -110,7 +110,7 @@ export async function trustEnsure(
     npmUser = npm.whoami() ?? null;
     if (npmUser === null && packages.length > 0)
       throw new Error(
-        "--dry-run reads each package's trusted publishers, which needs an npm login, and it never logs in for you. Run `npm login` first, then re-run.",
+        "--dry-run reads each package's trusted publishers, which needs an npm login, and it never logs in for you. `npm whoami` found none (it also fails when the registry cannot be reached). Run `npm login` first, then re-run.",
       );
   } else {
     npmUser =

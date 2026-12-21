@@ -57,7 +57,10 @@ function timedOut(
 }
 
 function npmPrefix(log: (line: string) => void): readonly string[] {
-  const result = spawnSync("npm", ["--version"], { encoding: "utf8" });
+  const result = spawnSync("npm", ["--version"], {
+    encoding: "utf8",
+    timeout: QUIET_TIMEOUT_MS,
+  });
   if (result.status !== 0) throw new Error("npm is not installed.");
   const version = result.stdout.trim();
   const [major = 0, minor = 0] = version.split(".").map(Number);
@@ -77,6 +80,14 @@ function runQuiet(
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve({
+        status: null,
+        stdout,
+        stderr: `\`${cmd} ${args.join(" ")}\` did not finish within ${String(QUIET_TIMEOUT_MS / 1000)} seconds, so it was stopped. Check your network.`,
+      });
+    }, QUIET_TIMEOUT_MS);
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");
@@ -88,9 +99,11 @@ function runQuiet(
       stderr += chunk;
     });
     child.on("error", (error) => {
+      clearTimeout(timer);
       resolve({ status: null, stdout, stderr: error.message });
     });
     child.on("close", (status) => {
+      clearTimeout(timer);
       resolve({ status, stdout, stderr });
     });
   });
