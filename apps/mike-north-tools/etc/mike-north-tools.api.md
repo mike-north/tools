@@ -72,6 +72,11 @@ export interface SkillAuditInput {
 }
 
 // @public
+export interface StandardsCheckInput {
+    readonly root?: string;
+}
+
+// @public
 export interface TsconfigEnsurePathsInput {
     readonly apiExtractorConfig?: string;
     readonly dryRun?: boolean;

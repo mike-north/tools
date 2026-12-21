@@ -559,6 +559,38 @@ export interface SkillAuditInput {
 }
 
 /**
+ * Input for `mntools standards check`: Check a project against shared standards
+ *
+ * @remarks
+ * Use when checking a repository for drift from the shared project standards, locally or in CI.
+ *
+ * Checks the project against shared standards without changing it. Run from the project root or pass --root. Exits 0 when no errors are found, 1 when findings include errors, and 2 on usage or runtime errors.
+ *
+ * @example
+ * Checks the current repository and prints findings.
+ * ```sh
+ * mntools standards check
+ * ```
+ *
+ * @example
+ * Checks another project and prints a SARIF log.
+ * ```sh
+ * mntools standards check --root ../project --format sarif
+ * ```
+ *
+ * @public
+ */
+export interface StandardsCheckInput {
+  /**
+   * Project root (defaults to the current directory)
+   *
+   * @remarks
+   * Option `--root`.
+   */
+  readonly root?: string;
+}
+
+/**
  * Input for `mntools tsconfig ensure-paths`: Make each package's tsconfig resolve its workspace dependencies to their declaration rollup
  *
  * @remarks
