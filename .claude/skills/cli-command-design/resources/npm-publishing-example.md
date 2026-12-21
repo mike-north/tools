@@ -26,10 +26,10 @@ Mike's own example of the check:
 > "I want to claim packages for anything new (and public) that's not published in the monorepo."
 
 ```sh
-tools npm claim --all-missing-packages
+mntools npm bootstrap --all
 ```
 
-Every clause maps to the invocation: "anything new and public that's not published" is `--all-missing-packages`, and "in the monorepo" is the default scope. The scope is a named option, not an empty argument list that silently means "all".
+Every clause maps to the invocation: "anything new and public that's not published" is `--all` (bootstrap skips what is already on npm), and "in the monorepo" is the default scope. The scope is a named option, not an empty argument list that silently means "all".
 
 The earlier `npm claim --enable-trusted-publishing` failed this check: it needed one command to say both sentences, and "enable" matched no word in either.
 
@@ -37,15 +37,16 @@ The earlier `npm claim --enable-trusted-publishing` failed this check: it needed
 
 ```sh
 # Outcome 1: publish an initial placeholder for workspace packages not on npm yet
-mike-north-tools npm bootstrap [package...] [--all-missing-packages] [--tag development] [--dry-run]
+mntools npm bootstrap [package...] [--all] [--tag development] [--dry-run]
 
 # Outcome 2: make sure each package trusts the given workflow to publish it
-mike-north-tools npm trust ensure [package...] [--all] \
+mntools npm trust ensure [package...] [--all] \
   [--provider github] [--repository owner/name] [--workflow release.yml] \
   [--environment name] [--dry-run]
 ```
 
-- Packages are named as arguments, or selected with `--all-missing-packages` (public workspace packages not on npm yet) or `--all` (every public workspace package).
+- Packages are named as arguments, or selected with `--all` (every public workspace package) in both commands. Idempotent commands skip what is already done, so `bootstrap --all` only publishes what is missing.
+- `bootstrap` publishes one package at a time, because npm needs the terminal for 2FA, and watches the registry for each package from the moment it is published, so the wait overlaps with later publishes.
 - `--repository` defaults to package.json `repository`, then the git remote. `--workflow` defaults to `release.yml` and is overridable.
 - `trust ensure` compares on provider, repository, workflow and environment. A matching configuration counts as done; a different one is left in place and the new one is added beside it. Removing a configuration is its own command (`npm trust remove`).
 - Both commands report each package as already done, created or failed, and exit 1 if any failed.

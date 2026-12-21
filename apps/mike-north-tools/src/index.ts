@@ -1,5 +1,5 @@
 /**
- * Input types for every `mike-north-tools` command, generated from the
+ * Input types for every `mntools` command, generated from the
  * commands' Zod schemas. They document the CLI surface for API Extractor.
  *
  * @packageDocumentation

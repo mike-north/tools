@@ -1,0 +1,7 @@
+# Package layers, lowest first. A package may depend only on packages in a lower layer.
+# Check with `mntools layers check`; keep syncpack in agreement with `mntools layers ensure-syncpack`.
+layers:
+  - name: libraries
+    packages: ["@mike-north-tools/*"]
+  - name: applications
+    packages: ["mike-north-tools"]

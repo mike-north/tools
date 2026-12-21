@@ -1,6 +1,6 @@
 {
   "name": "mike-north-tools",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Mike North's development tools CLI",
   "license": "MIT",
   "author": "Mike North",
@@ -11,7 +11,7 @@
   },
   "type": "module",
   "bin": {
-    "mike-north-tools": "./dist/bin.mjs"
+    "mntools": "./dist/bin.mjs"
   },
   "exports": {
     ".": {
@@ -42,9 +42,11 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@microsoft/eslint-formatter-sarif": "^3.1.0",
     "@mike-north/standards-doctor": "^0.1.0",
     "@mike-north-tools/cli": "workspace:*",
     "is-agentic-tui": "^0.2.0",
+    "jsonc-parser": "^3.3.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

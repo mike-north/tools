@@ -8,8 +8,21 @@
 export type DoctorInput = Record<string, never>;
 
 // @public
+export interface LayersCheckInput {
+    readonly allowUnlayered?: boolean;
+    readonly file?: string;
+}
+
+// @public
+export interface LayersEnsureSyncpackInput {
+    readonly dryRun?: boolean;
+    readonly file?: string;
+    readonly syncpackConfig?: string;
+}
+
+// @public
 export interface NpmBootstrapInput {
-    readonly allMissingPackages?: boolean;
+    readonly all?: boolean;
     readonly dryRun?: boolean;
     readonly packages?: readonly string[];
     readonly tag?: string;
@@ -28,6 +41,27 @@ export interface NpmTrustEnsureInput {
 }
 
 // @public
+export interface ReleaseCheckFirstStableInput {
+    readonly allow?: readonly string[];
+    readonly base?: string;
+}
+
+// @public
+export interface SarifMergeInput {
+    readonly output?: string;
+    readonly reports: readonly string[];
+    readonly root?: string;
+}
+
+// @public
+export interface SarifMonorepoMergeInput {
+    readonly output?: string;
+    readonly packageManager?: "pnpm" | "npm" | "yarn" | "bun";
+    readonly script?: string;
+    readonly scriptArg?: readonly string[];
+}
+
+// @public
 export interface SkillAuditInput {
     readonly minConfidence?: "low" | "medium" | "high";
     readonly path?: string;
@@ -40,6 +74,16 @@ export interface SkillAuditInput {
 // @public
 export interface StandardsCheckInput {
     readonly root?: string;
+}
+
+// @public
+export interface TsconfigEnsurePathsInput {
+    readonly apiExtractorConfig?: string;
+    readonly dryRun?: boolean;
+    readonly prune?: boolean;
+    readonly rollup?: "alpha" | "beta" | "public" | "untrimmed";
+    readonly skipWithoutRollup?: boolean;
+    readonly tsconfig?: string;
 }
 
 ```

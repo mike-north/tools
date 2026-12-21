@@ -1,4 +1,4 @@
-# `mike-north-tools standards check`
+# `mntools standards check`
 
 Check a project against shared standards. Use when checking a repository for drift from the shared project standards, locally or in CI.
 
@@ -7,7 +7,7 @@ Checks the project against shared standards without changing it. Run from the pr
 ## Usage
 
 ```sh
-mike-north-tools standards check [options]
+mntools standards check [options]
 ```
 
 ## Options
@@ -23,11 +23,11 @@ mike-north-tools standards check [options]
 Checks the current repository and prints findings.
 
 ```sh
-mike-north-tools standards check
+mntools standards check
 ```
 
 Checks another project and prints a SARIF log.
 
 ```sh
-mike-north-tools standards check --root ../project --format sarif
+mntools standards check --root ../project --format sarif
 ```

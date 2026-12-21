@@ -34,6 +34,8 @@ export function workspace(): string {
 
 export interface FakeNpm extends Npm {
   readonly calls: string[];
+  /** publish-start/publish-end/view events, in order. */
+  readonly events: string[];
   readonly published: Map<string, string>;
   readonly publishers: Map<string, TrustedPublisher[]>;
 }
@@ -41,26 +43,46 @@ export interface FakeNpm extends Npm {
 export function fakeNpm(
   options: {
     claimed?: string[];
-    /** Polls that see only the staging stub after a publish. */
+    /** Polls, per package, that see only the staging stub after a publish. */
     lag?: number;
     loggedIn?: boolean;
     publishFails?: number;
     trustFails?: boolean;
     otpOnce?: boolean;
+    /** Milliseconds each publish takes, so polls can run meanwhile. */
+    publishMs?: number;
+    /** The package whose publish fails and every one after it. */
+    failFrom?: string;
+    /** Registry lookups that throw before they work. */
+    viewErrors?: number;
   } = {},
 ): FakeNpm {
   const calls: string[] = [];
+  const events: string[] = [];
   const published = new Map<string, string>();
   const publishers = new Map<string, TrustedPublisher[]>();
   const versions = new Map<string, string[]>(
     (options.claimed ?? []).map((n) => [n, ["1.0.0"]]),
   );
   let loggedIn = options.loggedIn ?? true;
-  let lag = options.lag ?? 0;
+  /** Stub-only answers left, per package. */
+  const lag = new Map<string, number>();
   let publishFails = options.publishFails ?? 0;
+  let viewErrors = options.viewErrors ?? 0;
   let otp = options.otpOnce ?? false;
+  function visibleVersions(name: string): string[] | undefined {
+    if (published.has(name)) {
+      const left = lag.get(name) ?? options.lag ?? 0;
+      if (left > 0) {
+        lag.set(name, left - 1);
+        return [STAGE_STUB_VERSION];
+      }
+    }
+    return versions.get(name);
+  }
   return {
     calls,
+    events,
     published,
     publishers,
     whoami: () => (loggedIn ? "mike" : undefined),
@@ -70,22 +92,33 @@ export function fakeNpm(
       return true;
     },
     versions(name) {
-      if (published.has(name) && lag > 0) {
-        lag--;
-        return [STAGE_STUB_VERSION];
+      events.push(`view ${name}`);
+      if (viewErrors > 0 && published.size > 0) {
+        viewErrors--;
+        return Promise.reject(new Error("registry returned garbage"));
       }
-      return versions.get(name);
+      // Real npm answers asynchronously.
+      return new Promise((resolve) => {
+        setImmediate(() => {
+          resolve(visibleVersions(name));
+        });
+      });
     },
-    publish(dir, tag) {
+    async publish(dir, tag) {
       const manifest = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf8"),
       ) as { name: string; version: string };
       calls.push(`publish ${manifest.name}@${manifest.version} ${tag}`);
+      events.push(`publish-start ${manifest.name}`);
       published.set(
         manifest.name,
         readFileSync(join(dir, "README.md"), "utf8"),
       );
       versions.set(manifest.name, [STAGE_STUB_VERSION, manifest.version]);
+      if (options.publishMs !== undefined)
+        await new Promise((r) => setTimeout(r, options.publishMs));
+      events.push(`publish-end ${manifest.name}`);
+      if (options.failFrom === manifest.name) return false;
       if (publishFails > 0) {
         publishFails--;
         return false;
@@ -133,7 +166,7 @@ export function session(
       questions.push(question);
       return answers.shift();
     },
-    sleep: () => Promise.resolve(),
+    sleep: () => new Promise((resolve) => setTimeout(resolve, 1)),
     log: () => undefined,
     pollMs: 1,
     pollsPerRound: 3,

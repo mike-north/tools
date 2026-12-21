@@ -2,13 +2,18 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
-/** The parts of a package.json that `npm claim` reads. */
+/** The parts of a package.json that the workspace commands read. */
 export interface Manifest {
   readonly name?: string;
+  readonly version?: string;
   readonly private?: boolean;
   readonly description?: string;
   readonly license?: string;
   readonly repository?: string | { readonly url?: string };
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
   readonly workspaces?: string[] | { readonly packages?: string[] };
 }
 
@@ -25,6 +30,8 @@ export interface Workspace {
   readonly rootManifest: Manifest;
   /** Public packages: every package without `"private": true`. */
   readonly packages: readonly WorkspacePackage[];
+  /** Every package with a name, private or not, root included. */
+  readonly allPackages: readonly WorkspacePackage[];
 }
 
 function readManifest(dir: string): Manifest | undefined {
@@ -85,17 +92,22 @@ function loadWorkspace(root: string, globs: readonly string[]): Workspace {
       .filter((d) => !exclude.has(d))
       .sort(),
   ];
-  const packages: WorkspacePackage[] = [];
+  const allPackages: WorkspacePackage[] = [];
   for (const dir of dirs) {
     const manifest = readManifest(join(root, dir));
-    if (manifest?.name === undefined || manifest.private === true) continue;
-    packages.push({
+    if (manifest?.name === undefined) continue;
+    allPackages.push({
       name: manifest.name,
       dir: relative(root, join(root, dir)) || ".",
       manifest,
     });
   }
-  return { root, rootManifest: readManifest(root) ?? {}, packages };
+  return {
+    root,
+    rootManifest: readManifest(root) ?? {},
+    packages: allPackages.filter((p) => p.manifest.private !== true),
+    allPackages,
+  };
 }
 
 /**

@@ -1,4 +1,4 @@
-# `mike-north-tools skill-audit`
+# `mntools skill-audit`
 
 Scan a skills folder for secrets before it is committed. Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.
 
@@ -7,7 +7,7 @@ Scans every file under a skills folder (default .claude/skills) for secrets, wit
 ## Usage
 
 ```sh
-mike-north-tools skill-audit [path] [options]
+mntools skill-audit [path] [options]
 ```
 
 ## Arguments
@@ -31,17 +31,17 @@ mike-north-tools skill-audit [path] [options]
 Scans .claude/skills with the high-confidence rules at the pinned commit.
 
 ```sh
-mike-north-tools skill-audit
+mntools skill-audit
 ```
 
 Scans ./skills with medium- and high-confidence rules and prints JSON.
 
 ```sh
-mike-north-tools skill-audit skills --min-confidence medium --format json
+mntools skill-audit skills --min-confidence medium --format json
 ```
 
 Also flags transient content with a model, and prints GitHub workflow annotations.
 
 ```sh
-mike-north-tools skill-audit --transient --format github
+mntools skill-audit --transient --format github
 ```

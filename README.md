@@ -4,21 +4,21 @@ Development tools shared across Mike North's repos and machines, as one CLI.
 
 ```sh
 npm install -g mike-north-tools
-mike-north-tools --help
+mntools --help
 ```
 
 ## Packages
 
-| Package                                     | Path                    | What it is                                                            |
-| ------------------------------------------- | ----------------------- | --------------------------------------------------------------------- |
-| [`mike-north-tools`](apps/mike-north-tools) | `apps/mike-north-tools` | The `mike-north-tools` bin. Bundles the commands.                     |
-| [`@mike-north-tools/cli`](libs/cli)         | `libs/cli`              | `defineCommand` / `createCli`: the conventions every command follows. |
+| Package                                     | Path                    | What it is                                                                |
+| ------------------------------------------- | ----------------------- | ------------------------------------------------------------------------- |
+| [`mike-north-tools`](apps/mike-north-tools) | `apps/mike-north-tools` | The `mntools` bin (npm package `mike-north-tools`). Bundles the commands. |
+| [`@mike-north-tools/cli`](libs/cli)         | `libs/cli`              | `defineCommand` / `createCli`: the conventions every command follows.     |
 
 Tools are bundled into `mike-north-tools` by default. A tool that is heavy enough to install separately can be its own `@mike-north-tools/<tool>` package.
 
 ## Local-first
 
-A global install hands off to the copy a project pins. When `mike-north-tools` resolves from the current directory (for example a `devDependency`) and is not the running copy, the global bin runs that copy with the same arguments. The child gets `MIKE_NORTH_TOOLS_HANDOFF_FROM`, so it never hands off again. Set `MIKE_NORTH_TOOLS_NO_LOCAL=1` to skip the handoff. `mike-north-tools doctor` shows which copy ran.
+A global install hands off to the copy a project pins. When `mike-north-tools` resolves from the current directory (for example a `devDependency`) and is not the running copy, the global bin runs that copy with the same arguments. The child gets `MIKE_NORTH_TOOLS_HANDOFF_FROM`, so it never hands off again. Set `MIKE_NORTH_TOOLS_NO_LOCAL=1` to skip the handoff. `mntools doctor` shows which copy ran.
 
 ## Command conventions
 
@@ -28,28 +28,47 @@ Every command is declared with `defineCommand` from `@mike-north-tools/cli`, whi
 - `useWhen`, on the CLI and on every command, must start with "Use when". Top-level `--help` lists each command as its summary plus `useWhen`, so it reads like a set of skill descriptions: it is how an agent decides which command fits. The same text leads `--skill`, the README command table and each command's page.
 - `input` is a Zod object. Every field needs `.describe()`. Fields listed in `positionals` are positional arguments; the rest become `--kebab-case` options. Commander parses, Zod validates.
 - `run` returns data; `render` turns it into human text. `--format human|json|toon` picks the output. TOON is the default when [`is-agentic-tui`](https://github.com/mike-north/is-agentic-tui) detects an agent.
-- `--help` lists options and examples. `--skill` prints a SKILL.md for the command (and `mike-north-tools --skill` for the whole CLI), with optional `agentNotes`.
+- `--help` lists options and examples. `--skill` prints a SKILL.md for the command (and `mntools --skill` for the whole CLI), with optional `agentNotes`.
 - Each command's Zod schema is the single source for its input interface. `pnpm generate` writes `apps/mike-north-tools/src/generated/command-inputs.ts` (TSDoc from the field descriptions, release tag from `releaseTag`, default `@public`), which the package exports as types. API Extractor reports it in `apps/mike-north-tools/etc/`, so the CLI surface shows up in API diffs. Refinements and regexes stay in Zod.
 - `pnpm generate` also writes the README command table and one page per command at `docs/commands/<group>/<command>.md`, nested groups included. A command removed from the CLI has its page deleted.
 - `pnpm check` fails if any example does not parse and validate against its schema, if the generated files are stale, or if an API report changed (`pnpm fix` updates them).
+
+## Shell completion
+
+`mntools completion <bash|zsh|fish>` prints a completion script for commands, nested groups, options and enum values. It is generated from the command definitions, so a new command completes with no extra work.
+
+```sh
+# bash: add to ~/.bashrc
+source <(mntools completion bash)
+# zsh: add to ~/.zshrc, after compinit
+source <(mntools completion zsh)
+# fish: save once
+mntools completion fish > ~/.config/fish/completions/mntools.fish
+```
+
+`completion` is built into `createCli` rather than declared with `defineCommand`, so every CLI made with it gets the same command and no CLI needs to declare it. Positional arguments complete as files.
 
 ## Commands
 
 <!-- commands:start (generated by `pnpm generate`, do not edit) -->
 
-| Command                                                                  | What it does                                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`mike-north-tools doctor`](docs/commands/doctor.md)                     | Show which copy of the CLI is running and how it was chosen. Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.                    |
-| [`mike-north-tools npm bootstrap`](docs/commands/npm/bootstrap.md)       | Make sure workspace packages exist on npm. Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing. |
-| [`mike-north-tools npm trust ensure`](docs/commands/npm/trust/ensure.md) | Make sure packages trust a CI workflow to publish them. Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.                                |
-| [`mike-north-tools skill-audit`](docs/commands/skill-audit.md)           | Scan a skills folder for secrets before it is committed. Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.                     |
-| [`mike-north-tools standards check`](docs/commands/standards/check.md)   | Check a project against shared standards. Use when checking a repository for drift from the shared project standards, locally or in CI.                                                                                                                |
+| Command                                                                             | What it does                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`mntools doctor`](docs/commands/doctor.md)                                         | Show which copy of the CLI is running and how it was chosen. Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.                                                                                                                  |
+| [`mntools layers check`](docs/commands/layers/check.md)                             | Check that no package depends on its own layer or a higher one. Use when a workspace is split into layers (low-level packages below higher-level ones) and a new or changed dependency must not point sideways or up, in CI, a git hook, or after editing a package.json.                                                                            |
+| [`mntools layers ensure-syncpack`](docs/commands/layers/ensure-syncpack.md)         | Make syncpack ban dependencies on the same layer or a higher one. Use when a workspace declares package layers and syncpack lint should enforce them, after adding a package or changing the layers file.                                                                                                                                            |
+| [`mntools npm bootstrap`](docs/commands/npm/bootstrap.md)                           | Make sure workspace packages exist on npm. Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.                                                                                               |
+| [`mntools npm trust ensure`](docs/commands/npm/trust/ensure.md)                     | Make sure packages trust a CI workflow to publish them. Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.                                                                                                                              |
+| [`mntools release check-first-stable`](docs/commands/release/check-first-stable.md) | Check that no package goes from 0.x to 1.0 by accident. Use when a pull request, version PR or release could move a package out of 0.x, such as a changeset with a major bump, and in CI before anything is published. Not for versions that are already stable.                                                                                     |
+| [`mntools sarif merge`](docs/commands/sarif/merge.md)                               | Merge SARIF reports into one file with repo-relative paths. Use when several tools or jobs each wrote a SARIF report (or an ESLint JSON report) and one file is needed, for example for a single GitHub Code Scanning upload with paths that do not depend on the CI runner.                                                                         |
+| [`mntools sarif monorepo-merge`](docs/commands/sarif/monorepo-merge.md)             | Run a script in every package and merge its reports as SARIF. Use when a monorepo's packages each lint or scan with their own script (such as check:eslint) and one complete SARIF file is wanted, for example for a single GitHub Code Scanning upload, while the script's pass or fail status is kept.                                             |
+| [`mntools skill-audit`](docs/commands/skill-audit.md)                               | Scan a skills folder for secrets before it is committed. Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.                                                                                                                   |
+| [`mntools standards check`](docs/commands/standards/check.md)                       | Check a project against shared standards. Use when checking a repository for drift from the shared project standards, locally or in CI.                                                                                                                                                                                                              |
+| [`mntools tsconfig ensure-paths`](docs/commands/tsconfig/ensure-paths.md)           | Make each package's tsconfig resolve its workspace dependencies to their declaration rollup. Use when TypeScript packages in a monorepo should type-check against the alpha (or beta, public) declaration rollup of the workspace packages they depend on, after adding a dependency between workspace packages or changing an API Extractor config. |
 
 <!-- commands:end -->
 
 ## Development
-
-The CLI currently links to a local build of `@mike-north/standards-doctor`. Build the linked library before building or checking the CLI locally. For CI, publish the library with its compiled entry points, replace the CLI's `link:` dependency with the published version, and regenerate `pnpm-lock.yaml` with `pnpm install`. CI installs from that lockfile in a clean checkout.
 
 Node 22.18+ (type stripping) and pnpm. `pnpm dev <args>` runs the CLI from source.
 
@@ -64,6 +83,14 @@ Source runs through the `@mike-north-tools/source` export condition, so workspac
 
 ## Releasing
 
-Once per new public package, run `pnpm setup-npm` on a machine where you can sign in to npm. It logs in if needed, publishes a `0.0.0-development.0` placeholder (dist-tag `development`) for packages not yet on npm, adds the `mike-north/tools` → `release.yml` trusted publisher, and verifies it. Only npm's browser login and 2FA prompts need you. `pnpm setup-npm --check` reports status without changing anything.
+This repo uses its own CLI for npm setup, so there is no separate script to keep in step. `pnpm mntools` runs the built `mntools` bin, so run `pnpm build` first. Once per new public package, on a machine where you can sign in to npm:
+
+```sh
+pnpm build
+pnpm mntools npm bootstrap --all
+pnpm mntools npm trust ensure --all
+```
+
+`bootstrap` publishes a `0.0.0-development.0` placeholder for packages not on npm yet, and `trust ensure` adds the trusted publisher for `release.yml` in this repository. Add `--dry-run` to either to see what would change. Only npm's browser login and 2FA prompts need you.
 
 Add a changeset with `pnpm changeset`. On `main`, the release workflow opens a version PR; merging it publishes to npm with trusted publishing (OIDC, no token) and provenance.

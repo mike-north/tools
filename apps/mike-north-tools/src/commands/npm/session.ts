@@ -1,5 +1,5 @@
 import type { Npm } from "./npm-cli.ts";
-import type { WorkspacePackage } from "./workspace.ts";
+import type { WorkspacePackage } from "../../workspace/workspace.ts";
 
 /**
  * The registry creates this version as soon as a first publish starts,
@@ -16,15 +16,18 @@ export interface Session {
     question: string,
     choices: readonly string[],
   ) => string | undefined;
-  readonly sleep: (ms: number) => Promise<void>;
+  /** Resolves after `ms`; rejects early if `signal` aborts. */
+  readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly log: (line: string) => void;
   readonly pollMs?: number;
   readonly pollsPerRound?: number;
 }
 
 /** Whether the registry has a real version, not just the staging stub. */
-export function isOnNpm(npm: Npm, name: string): boolean {
-  return (npm.versions(name) ?? []).some((v) => v !== STAGE_STUB_VERSION);
+export async function isOnNpm(npm: Npm, name: string): Promise<boolean> {
+  return ((await npm.versions(name)) ?? []).some(
+    (v) => v !== STAGE_STUB_VERSION,
+  );
 }
 
 /**
@@ -71,38 +74,144 @@ export function ensureLoggedIn(session: Session): string {
   return after;
 }
 
+/** Most registry lookups in flight at once. */
+const MAX_LOOKUPS = 6;
+
+/** Waits for just-published packages to appear on the registry. */
+export interface Waiter {
+  /**
+   * Starts watching a package that was just published. Polling begins at
+   * once and runs while later packages are still being published.
+   */
+  watch(name: string): void;
+  /**
+   * Waits until every watched package is visible. New packages can take
+   * minutes. With a terminal it asks whether to keep waiting after each
+   * round; without one it gives up after `waitMinutes`. Only call it when
+   * npm no longer owns the terminal.
+   */
+  finish(waitMinutes: number): Promise<void>;
+  /** Stops background polling. Call on any path that skips `finish`. */
+  cancel(): void;
+}
+
 /**
- * Waits for a just-published package to show up. New packages can take
- * minutes. With a terminal it asks whether to keep waiting; without one it
- * gives up after `waitMinutes`.
+ * Packages are published one at a time, because npm needs the terminal for
+ * 2FA, but the registry is slow to show a new package. The waiter polls
+ * each package from the moment its publish succeeds, in the background of
+ * the publishes that follow, so the wait overlaps instead of adding up.
  */
-export async function waitUntilOnNpm(
-  session: Session,
-  name: string,
-  waitMinutes: number,
-): Promise<void> {
+export function createWaiter(session: Session): Waiter {
   const pollMs = session.pollMs ?? 10_000;
   const polls = session.pollsPerRound ?? 12;
-  const started = Date.now();
-  for (;;) {
-    session.log(`  waiting for ${name} to appear on the registry…`);
-    for (let i = 0; i < polls; i++) {
-      if (isOnNpm(session.npm, name)) return;
-      await session.sleep(pollMs);
-    }
-    const minutes = (pollMs * polls) / 60_000;
-    const choice = session.ask(
-      `  ${name} is not visible yet. [w]ait ${String(minutes)} more minutes or [q]uit (re-run later to continue)?`,
-      ["w", "q"],
-    );
-    if (choice === "q")
-      throw new Error(
-        `Stopped while waiting for ${name}. Re-run to continue; finished steps are skipped.`,
-      );
-    if (choice === undefined && Date.now() - started >= waitMinutes * 60_000) {
-      throw new Error(
-        `${name} is still not visible on npm after ${String(waitMinutes)} minutes. Re-run to continue; finished steps are skipped.`,
+  const pending = new Set<string>();
+  /** Visible since the last time they were reported. */
+  const appeared: string[] = [];
+  let lastError: unknown;
+  let background: Promise<void> | undefined;
+  /** When the latest package was published; the no-terminal wait counts from here. */
+  let lastWatch = Date.now();
+  const stop = new AbortController();
+
+  /**
+   * Looks for every pending package. A failed lookup counts as "not visible
+   * yet" and is reported only if the wait runs out. It does not log: while
+   * the background poll runs, npm may own the terminal.
+   */
+  async function check(): Promise<void> {
+    const names = [...pending];
+    // A few lookups at a time, so a big monorepo does not start dozens of
+    // npm processes at once and trip the registry's rate limit.
+    for (let i = 0; i < names.length; i += MAX_LOOKUPS) {
+      await Promise.all(
+        names.slice(i, i + MAX_LOOKUPS).map(async (name) => {
+          try {
+            if ((await isOnNpm(session.npm, name)) && pending.delete(name))
+              appeared.push(name);
+            lastError = undefined;
+          } catch (error) {
+            lastError = error;
+          }
+        }),
       );
     }
   }
+
+  function report(): void {
+    for (const name of appeared.splice(0)) session.log(`  ${name} is on npm`);
+  }
+
+  async function poll(): Promise<void> {
+    try {
+      while (pending.size > 0 && !stop.signal.aborted) {
+        // Checking first, then sleeping, so a package that is already
+        // visible is noticed at once. Aborting cancels the sleep.
+        await check();
+        if (pending.size === 0) return;
+        try {
+          await session.sleep(pollMs, stop.signal);
+        } catch {
+          return;
+        }
+      }
+    } finally {
+      background = undefined;
+    }
+  }
+
+  function failure(message: string): Error {
+    const cause =
+      lastError instanceof Error
+        ? ` Last registry error: ${lastError.message}`
+        : "";
+    return new Error(`${message}${cause}`);
+  }
+
+  return {
+    watch(name) {
+      pending.add(name);
+      lastWatch = Date.now();
+      background ??= poll();
+    },
+    cancel() {
+      stop.abort();
+    },
+    async finish(waitMinutes) {
+      stop.abort();
+      // Let an in-flight background lookup settle, so only one runs at a time.
+      await background;
+      const started = lastWatch;
+      for (;;) {
+        report();
+        if (pending.size > 0)
+          session.log(
+            `  waiting for ${[...pending].join(", ")} to appear on the registry…`,
+          );
+        for (let i = 0; i < polls; i++) {
+          await check();
+          report();
+          if (pending.size === 0) return;
+          await session.sleep(pollMs);
+        }
+        const left = [...pending].join(", ");
+        const minutes = (pollMs * polls) / 60_000;
+        const choice = session.ask(
+          `  ${left} not visible yet. [w]ait ${String(minutes)} more minutes or [q]uit (re-run later to continue)?`,
+          ["w", "q"],
+        );
+        if (choice === "q")
+          throw failure(
+            `Stopped while waiting for ${left}. Re-run to continue; finished steps are skipped.`,
+          );
+        if (
+          choice === undefined &&
+          Date.now() - started >= waitMinutes * 60_000
+        ) {
+          throw failure(
+            `${left} still not visible on npm after ${String(waitMinutes)} minutes. Re-run to continue; finished steps are skipped.`,
+          );
+        }
+      }
+    },
+  };
 }

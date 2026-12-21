@@ -19,7 +19,10 @@ const args = process.argv.slice(2);
 if (args[0] === "--version") console.log("11.16.0");
 else if (args[0] === "whoami") console.log("mike");
 else if (args[0] === "view") {
-  if (!fs.existsSync(state)) process.exit(1);
+  if (!fs.existsSync(state)) {
+    console.error("npm error code E404");
+    process.exit(1);
+  }
   console.log(JSON.stringify(["0.0.0-development.0"]));
 } else if (args[0] === "publish") {
   process.stdout.write("Press ENTER to open in the browser...\\n");
@@ -89,7 +92,7 @@ describe.runIf(hasPty)("npm bootstrap in a terminal", () => {
         BIN,
         "npm",
         "bootstrap",
-        "--all-missing-packages",
+        "--all",
         "--format",
         "human",
       ],

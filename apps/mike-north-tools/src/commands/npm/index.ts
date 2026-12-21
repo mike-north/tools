@@ -3,6 +3,7 @@ import {
   defineCommandGroup,
   type CommandGroup,
 } from "@mike-north-tools/cli";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import {
   bootstrap,
@@ -31,10 +32,8 @@ function session(cwd: string, log: (line: string) => void): Session {
     cwd,
     npm: npmCli(log),
     ask: terminalAsk,
-    sleep: (ms) =>
-      new Promise((resolve) => {
-        setTimeout(resolve, ms);
-      }),
+    sleep: (ms, signal) =>
+      delay(ms, undefined, signal === undefined ? {} : { signal }),
     log,
   };
 }
@@ -45,14 +44,14 @@ function bootstrapCommand() {
     summary: "Make sure workspace packages exist on npm",
     useWhen:
       "Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.",
-    description: `Publishes a placeholder (${PLACEHOLDER_VERSION}) for each named package, or with --all-missing-packages for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Waits until the registry serves a real version; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.`,
+    description: `Publishes a placeholder (${PLACEHOLDER_VERSION}) for each named package, or with --all for each public workspace package, that is not on npm yet, so later releases, and trusted publishing, can use the name. Packages already on npm are skipped. Publishes one package at a time, since npm needs the terminal for 2FA, but starts watching the registry for each package as soon as it is published, so waiting overlaps with the publishes that follow. Waits until the registry serves a real version for every package; the 0.0.0-stage stub the registry creates at the start of a first publish does not count. Logs in to npm in the browser if needed. npm runs attached to the terminal, so its browser login and 2FA prompts work. Safe to re-run. Exits 0 when every package is on npm, 1 when one is not (with --dry-run, when one would be created), 2 on a usage error.`,
     input: z.object({
       packages,
-      allMissingPackages: z
+      all: z
         .boolean()
         .default(false)
         .describe(
-          "Bootstrap every public workspace package that is not on npm yet. Without it, name the packages",
+          "Act on every public workspace package; those already on npm are skipped. Without it, name the packages",
         ),
       tag: z
         .string()
@@ -76,12 +75,12 @@ function bootstrapCommand() {
     positionals: ["packages"],
     examples: [
       {
-        args: ["--all-missing-packages"],
+        args: ["--all"],
         description:
           "Publishes a placeholder for every public workspace package that is not on npm yet.",
       },
       {
-        args: ["--all-missing-packages", "--dry-run"],
+        args: ["--all", "--dry-run"],
         description:
           "Lists which public workspace packages are on npm and which would be created, publishing nothing.",
       },
@@ -94,15 +93,12 @@ function bootstrapCommand() {
     agentNotes: [
       "Publishing needs the package owner's npm login and 2FA in a browser. Run it in the owner's terminal, not unattended.",
       "If a run stops while waiting for a new package to appear, re-run the same command; it picks up where it left off.",
-      "Run `mike-north-tools npm trust ensure` afterwards to add the trusted publisher.",
+      "Run `mntools npm trust ensure` afterwards to add the trusted publisher.",
     ],
     errorExitCode: 2,
-    run: (
-      { packages: names, allMissingPackages, tag, dryRun, waitMinutes },
-      { cwd, log },
-    ) =>
+    run: ({ packages: names, all, tag, dryRun, waitMinutes }, { cwd, log }) =>
       bootstrap(
-        { packages: names, allMissingPackages, tag, dryRun, waitMinutes },
+        { packages: names, all, tag, dryRun, waitMinutes },
         session(cwd, log),
       ),
     render: renderBootstrap,

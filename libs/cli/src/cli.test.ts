@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createCli, type Cli, type RunContext } from "./create-cli.ts";
@@ -470,5 +474,155 @@ describe("command groups", () => {
     );
     expect(nested.inputTypes()).toContain("OuterInnerDeepInput");
     expect(nested.checkExamples()).toEqual([]);
+  });
+});
+
+describe("completion", () => {
+  const nested = createCli({
+    name: "t",
+    version: "1.0.0",
+    description: "Test CLI",
+    useWhen: "Use when testing.",
+    commands: [
+      greet,
+      defineCommandGroup({
+        name: "pkg",
+        summary: "Work with packages",
+        description: "Package commands.",
+        commands: [
+          defineCommandGroup({
+            name: "trust",
+            summary: "Trust it",
+            description: "Trust commands.",
+            commands: [
+              defineCommand({
+                name: "ensure",
+                summary: "Ensure trust",
+                useWhen: "Use when trusting.",
+                description: "Ensures trust.",
+                input: z.object({
+                  provider: z
+                    .enum(["github", "gitlab"])
+                    .default("github")
+                    .describe("Provider"),
+                }),
+                examples: [
+                  { args: [], description: "Default." },
+                  { args: ["--provider", "gitlab"], description: "GitLab." },
+                ],
+                run: () => ({}),
+                render: () => "",
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+
+  async function script(shell: string) {
+    const out: string[] = [];
+    const code = await nested.run(["completion", shell], {
+      cwd: "/",
+      env: {},
+      isAgent: false,
+      stdout: (t) => out.push(t),
+      stderr: () => undefined,
+    });
+    return { code, out: out.join("") };
+  }
+
+  it.each(["bash", "zsh", "fish"])(
+    "covers nested commands, options and enum values for %s",
+    async (shell) => {
+      const { code, out } = await script(shell);
+      expect(code).toBe(0);
+      for (const word of [
+        "greet",
+        "pkg",
+        "trust",
+        "ensure",
+        "provider",
+        "times",
+        "shout",
+        "github",
+        "gitlab",
+      ]) {
+        expect(out).toContain(word);
+      }
+    },
+  );
+
+  const have = (shell: string): boolean =>
+    spawnSync(shell, ["-c", "true"]).status === 0;
+
+  for (const [shell, flag] of [
+    ["bash", "-n"],
+    ["zsh", "-n"],
+    ["fish", "--no-execute"],
+  ] as const) {
+    it.skipIf(!have(shell))(
+      `generates a script that ${shell} can parse`,
+      async () => {
+        const { out } = await script(shell);
+        const dir = mkdtempSync(join(tmpdir(), "completion-"));
+        try {
+          const file = join(dir, "script");
+          writeFileSync(file, out);
+          const result = spawnSync(shell, [flag, file]);
+          expect(result.stderr.toString()).toBe("");
+          expect(result.status).toBe(0);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
+    );
+  }
+
+  it.skipIf(!have("bash"))(
+    "completes nested commands and enum values in bash",
+    async () => {
+      const { out } = await script("bash");
+      const probe = (words: string[]): string => {
+        const run = spawnSync(
+          "bash",
+          [
+            "-c",
+            `${out}\nCOMP_WORDS=(${words.map((w) => `'${w}'`).join(" ")}); COMP_CWORD=$((\${#COMP_WORDS[@]} - 1)); _t_complete; echo "\${COMPREPLY[*]}"`,
+          ],
+          { encoding: "utf8" },
+        );
+        return run.stdout.trim();
+      };
+      expect(probe(["t", ""])).toBe("greet pkg help completion");
+      expect(probe(["t", "pkg", "trust", ""])).toBe("ensure");
+      expect(probe(["t", "pkg", "trust", "ensure", "--provider", ""])).toBe(
+        "github gitlab",
+      );
+    },
+  );
+
+  it("keeps the name and description apart for zsh _describe", async () => {
+    const { out } = await script("zsh");
+    expect(out).toContain("'greet:Greet people'");
+    expect(out).not.toContain("greet\\:Greet");
+  });
+
+  it("rejects an unknown shell with a usage error", async () => {
+    expect((await script("powershell")).code).toBe(2);
+  });
+
+  it("reserves the completion command name", () => {
+    expect(() =>
+      createCli({
+        name: "t",
+        version: "1.0.0",
+        description: "x",
+        useWhen: "Use when x.",
+        commands: [
+          { ...greet, definition: { ...greet.definition, name: "completion" } },
+        ],
+      }),
+    ).toThrow(/Reserved command name: completion/);
   });
 });
