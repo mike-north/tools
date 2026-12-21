@@ -94,7 +94,13 @@ function issuesText(issues: readonly z.core.$ZodIssue[]): string {
   return issues
     .map((issue) => {
       const path = issue.path.map(String).join(".");
-      return path === "" ? issue.message : `${path}: ${issue.message}`;
+      const message =
+        issue.code === "too_small" &&
+        issue.origin === "array" &&
+        Number(issue.minimum) === 1
+          ? "give at least one value"
+          : issue.message;
+      return path === "" ? message : `${path}: ${message}`;
     })
     .join("\n");
 }
@@ -329,7 +335,7 @@ export function createCli(options: CliOptions): Cli {
         writeError(
           context,
           format,
-          `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}`,
+          `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}\nRun '${bin} ${command.path.join(" ")} --help' for usage.`,
           result.error.issues,
           custom,
         );

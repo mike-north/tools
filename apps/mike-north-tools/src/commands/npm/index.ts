@@ -153,7 +153,9 @@ function trustEnsureCommand() {
       dryRun: z
         .boolean()
         .default(false)
-        .describe("Report what would be added; add nothing"),
+        .describe(
+          "Report what would be added; add nothing. Never logs in, opens a browser or prompts: without an existing npm login (and no 2FA needed to read) it stops with a message",
+        ),
     }),
     positionals: ["packages"],
     examples: [

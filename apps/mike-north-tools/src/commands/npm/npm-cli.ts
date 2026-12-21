@@ -40,6 +40,11 @@ export interface TrustedPublisher {
 /** `npm trust` needs npm 11.15 or later. */
 const MIN_NPM_VERSION: readonly [number, number] = [11, 15];
 
+/** Longest an npm call that needs a person (browser login, 2FA) may take. */
+const ATTACHED_TIMEOUT_MS = 10 * 60_000;
+/** Longest a background npm call that needs no person may take. */
+const QUIET_TIMEOUT_MS = 120_000;
+
 function npmPrefix(log: (line: string) => void): readonly string[] {
   const result = spawnSync("npm", ["--version"], { encoding: "utf8" });
   if (result.status !== 0) throw new Error("npm is not installed.");
@@ -92,19 +97,29 @@ export function npmCli(log: (line: string) => void): Npm {
   const [cmd = "npm", ...pre] = npmPrefix(log);
 
   function attached(args: readonly string[], cwd?: string): boolean {
-    return (
-      spawnSync(cmd, [...pre, ...args], {
-        stdio: ["inherit", process.stderr, "inherit"],
-        cwd,
-      }).status === 0
-    );
+    const result = spawnSync(cmd, [...pre, ...args], {
+      stdio: ["inherit", process.stderr, "inherit"],
+      cwd,
+      timeout: ATTACHED_TIMEOUT_MS,
+    });
+    if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
+      throw new Error(
+        `npm ${args.join(" ")} did not finish within ${String(ATTACHED_TIMEOUT_MS / 60_000)} minutes (a browser login or 2FA prompt may be waiting), so it was stopped. Run it again when you can answer the prompt.`,
+      );
+    return result.status === 0;
   }
 
   function quiet(args: readonly string[]) {
-    return spawnSync(cmd, [...pre, ...args], {
+    const result = spawnSync(cmd, [...pre, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: QUIET_TIMEOUT_MS,
     });
+    if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
+      throw new Error(
+        `npm ${args.join(" ")} did not answer within ${String(QUIET_TIMEOUT_MS / 1000)} seconds (network or registry trouble?), so it was stopped.`,
+      );
+    return result;
   }
 
   return {

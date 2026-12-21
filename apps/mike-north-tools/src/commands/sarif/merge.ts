@@ -398,7 +398,7 @@ export function mergeReports(options: {
   const missing = inputs.filter((i) => !existsSync(i.file));
   if (missing.length > 0)
     throw new Error(
-      `Missing reports: ${missing.map((i) => relative(root, i.file) || i.file).join(", ")}. Nothing was written.`,
+      `Missing reports: ${missing.map((i) => relative(root, i.file) || i.file).join(", ")}. Nothing was written.${missing.some((i) => i.file.includes("*")) ? " Globs are not expanded here; leave the pattern unquoted so your shell expands it." : ""}`,
     );
   if (inputs.length === 0) throw new Error("No reports to merge.");
   const runs = mergeRuns(

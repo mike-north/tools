@@ -3,7 +3,7 @@ import {
   defineCommandGroup,
   type CommandGroup,
 } from "@mike-north-tools/cli";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { mergeReports, renderMerge, type MergeReport } from "./merge.ts";
 import {
@@ -29,7 +29,7 @@ function mergeCommand() {
     useWhen:
       "Use when several tools or jobs each wrote a SARIF report (or an ESLint JSON report) and one file is needed, for example for a single GitHub Code Scanning upload with paths that do not depend on the CI runner.",
     description:
-      "Reads each report, which is a SARIF log from any tool or an ESLint JSON report (plain, or with metadata), and writes one SARIF 2.1.0 file. Runs of the same tool and analysis category (automationDetails.id) are combined, with rule metadata, artifacts and indexes merged and findings and invocations kept; runs whose rules live in tool extensions are kept apart; runs of different tools stay separate runs. Every file path is rewritten relative to the repository root (the workspace root found from the current folder, else the current folder, or --root); a relative path in a report is resolved against its uriBaseId when that is a file: URI, otherwise against that root, URI-encoded, and a path outside the root is an error. ESLint messages that are fatal and have no rule (parse errors) get the rule eslint/parse-error. If any report is missing or unreadable, nothing is written and an older output file is removed, so a partial analysis cannot be uploaded as a complete one. Exits 0 when the file was written, 2 on a usage error or missing report.",
+      "Reads each report, which is a SARIF log from any tool or an ESLint JSON report (plain, or with metadata), and writes one SARIF 2.1.0 file. Runs of the same tool and analysis category (automationDetails.id) are combined, with rule metadata, artifacts and indexes merged and findings and invocations kept; runs whose rules live in tool extensions are kept apart; runs of different tools stay separate runs. Every file path is rewritten relative to the repository root (the workspace root found from the current folder, else the current folder, or --root); a relative path in a report is resolved against its uriBaseId when that is a file: URI, otherwise against that root (or, with --report-relative, against the folder of the report that holds it), URI-encoded, and a path outside the root is an error. Reports that tools wrote per package, with paths relative to the package, need --report-relative, or use `sarif monorepo-merge`, which does this itself. ESLint messages that are fatal and have no rule (parse errors) get the rule eslint/parse-error. If any report is missing or unreadable, nothing is written and an older output file is removed, so a partial analysis cannot be uploaded as a complete one. Exits 0 when the file was written, 2 on a usage error or missing report.",
     input: z.object({
       reports: z
         .array(z.string().min(1))
@@ -49,6 +49,12 @@ function mergeCommand() {
         .describe(
           "Folder that file paths are made relative to, and that relative paths in the reports are taken to be relative to. Default: the workspace root, else the current folder",
         ),
+      reportRelative: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Resolve a relative path that has no file: uriBaseId against the folder of the report that holds it, not the root. For per-package reports",
+        ),
     }),
     positionals: ["reports"],
     examples: [
@@ -58,18 +64,27 @@ function mergeCommand() {
           "Merges two SARIF reports into all.sarif, with paths relative to the workspace root.",
       },
       {
+        args: [
+          "packages/a/eslint.sarif",
+          "packages/b/eslint.sarif",
+          "--report-relative",
+        ],
+        description:
+          "Merges per-package reports whose paths are relative to each package, so findings keep their packages/<name>/ prefix.",
+      },
+      {
         args: ["eslint-web.json", "codeql.sarif", "--root", "."],
         description:
           "Converts an ESLint JSON report, merges it with a CodeQL SARIF report, and makes paths relative to the current folder.",
       },
     ],
     errorExitCode: 2,
-    run: ({ reports, output, root }, { cwd }): MergeReport => {
+    run: ({ reports, output, root, reportRelative }, { cwd }): MergeReport => {
       const resolvedRoot = resolve(cwd, root ?? defaultRoot(cwd));
       return mergeReports({
         inputs: reports.map((r) => ({
           file: resolve(cwd, r),
-          baseDir: resolvedRoot,
+          baseDir: reportRelative ? dirname(resolve(cwd, r)) : resolvedRoot,
         })),
         root: resolvedRoot,
         output: resolve(cwd, output),
