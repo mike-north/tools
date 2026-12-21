@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
-    "@mike-north/standards-doctor": "link:/Users/mnorth/.herdr/worktrees/project-standards/doctor-library/libs/doctor",
+    "@mike-north/standards-doctor": "^0.1.0",
     "@mike-north-tools/cli": "workspace:*",
     "is-agentic-tui": "^0.2.0",
     "yaml": "^2.9.1",

@@ -3,6 +3,8 @@ packages:
   - libs/*
 allowBuilds:
   nx: true
+minimumReleaseAgeExclude:
+  - "@mike-north/standards-doctor@0.1.0"
 permissions:
   tsdown:
     skills: false
