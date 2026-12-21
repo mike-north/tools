@@ -20,6 +20,24 @@ export function buildCli(): Cli {
       "Mike North's development tools: checks and chores shared across his repos and machines.",
     useWhen:
       "Use when working in one of Mike North's repos and a task matches a command below: checking a repo against the shared project standards, checking a skills folder for secrets, making sure workspace packages exist on npm and trust their release workflow, checking that no release takes a package to 1.0 by accident, keeping package dependencies pointing down declared layers (and syncpack in agreement), pointing each package's tsconfig paths at the declaration rollups of its workspace dependencies, merging SARIF reports (from many tools or monorepo packages) into one file for code scanning, or finding out which installed copy of these tools is running. Prefer these commands over ad hoc scripts; they run the same way locally, in git hooks and in CI.",
+    startHere: [
+      {
+        goal: "Check a repo against the shared project standards (read-only):",
+        run: "mntools standards check",
+      },
+      {
+        goal: "See which packages are missing from npm, or lack trusted publishing (read-only; needs an npm login):",
+        run: "mntools npm bootstrap --all --dry-run && mntools npm trust ensure --all --dry-run",
+      },
+      {
+        goal: "Merge per-package lint reports into one SARIF file for code scanning:",
+        run: "mntools sarif monorepo-merge --output merged.sarif",
+      },
+      {
+        goal: "Find out which installed copy of mntools is running, and the default output format:",
+        run: "mntools doctor",
+      },
+    ],
     commands: [
       doctorCommand(self),
       layersCommands(),

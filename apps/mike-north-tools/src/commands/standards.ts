@@ -32,6 +32,7 @@ export function standardsCommands(): CommandGroup {
     commands: [
       defineCommand({
         name: "check",
+        since: "0.4.0",
         summary: "Check a project against shared standards",
         useWhen:
           "Use when checking a repository for drift from the shared project standards, locally or in CI.",

@@ -131,6 +131,48 @@ describe("sarif merge", () => {
       expect(run?.tool.driver.rules[r.ruleIndex]?.id).toBe(r.ruleId);
   });
 
+  it("resolves per-package relative paths against each report, and warns otherwise", async () => {
+    write("package.json", { name: "root", private: true });
+    write("packages/a/r.sarif", sarif("t", "x", "src/index.ts"));
+    write("packages/b/r.sarif", sarif("t", "x", "src/index.ts"));
+    const uris = () =>
+      readSarif("merged.sarif").runs[0]?.results.map(
+        (r) => r.locations[0]?.physicalLocation.artifactLocation.uri,
+      );
+    const plain = await mntools([
+      "sarif",
+      "merge",
+      "packages/a/r.sarif",
+      "packages/b/r.sarif",
+    ]);
+    expect(uris()).toEqual(["src/index.ts", "src/index.ts"]);
+    expect(plain.err).toMatch(
+      /warning: packages\/a\/r\.sarif.*--relative-to report/,
+    );
+    const fixed = await mntools([
+      "sarif",
+      "merge",
+      "packages/a/r.sarif",
+      "packages/b/r.sarif",
+      "--relative-to",
+      "report",
+    ]);
+    expect(fixed.code).toBe(0);
+    expect(fixed.err).toBe("");
+    expect(uris()).toEqual([
+      "packages/a/src/index.ts",
+      "packages/b/src/index.ts",
+    ]);
+  });
+
+  it("explains missing reports in plain words", async () => {
+    const { code, err } = await mntools(["sarif", "merge"]);
+    expect(code).toBe(2);
+    expect(err).toContain("reports: required, but not given");
+    expect(err).toContain("mntools sarif merge --help");
+    expect(err).not.toContain("Too small");
+  });
+
   it("combines runs of one tool and keeps other tools separate", async () => {
     write("package.json", { name: "root", private: true });
     write("a.sarif", sarif("T1", "r1", `file://${dir}/a.ts`));

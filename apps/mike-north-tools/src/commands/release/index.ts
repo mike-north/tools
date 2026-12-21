@@ -16,6 +16,7 @@ import {
 function checkFirstStableCommand() {
   return defineCommand({
     name: "check-first-stable",
+    since: "0.2.0",
     summary: "Check that no package goes from 0.x to 1.0 by accident",
     useWhen:
       "Use when a pull request, version PR or release could move a package out of 0.x, such as a changeset with a major bump, and in CI before anything is published. Not for versions that are already stable.",

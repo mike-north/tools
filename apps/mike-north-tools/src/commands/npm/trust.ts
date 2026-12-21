@@ -103,11 +103,26 @@ export async function trustEnsure(
     "--all",
   );
   const rootRepository = workspace.rootManifest.repository;
-  const npmUser =
-    packages.length > 0 ? ensureLoggedIn(session) : (npm.whoami() ?? null);
+  // A dry run never logs in, opens a browser or prompts. It needs an
+  // existing login to read the trust state, and says so if there is none.
+  let npmUser: string | null;
+  if (options.dryRun) {
+    npmUser = npm.whoami() ?? null;
+    if (npmUser === null && packages.length > 0)
+      throw new Error(
+        "--dry-run reads each package's trusted publishers, which needs an npm login, and it never logs in for you. `npm whoami` found none (it also fails when the registry cannot be reached). Run `npm login` first, then re-run.",
+      );
+  } else {
+    npmUser =
+      packages.length > 0 ? ensureLoggedIn(session) : (npm.whoami() ?? null);
+  }
 
   function listPublishers(name: string): unknown {
     let listed = npm.trustList(name);
+    if (!listed.ok && listed.needsOtp && options.dryRun)
+      throw new Error(
+        `--dry-run cannot read ${name}'s trusted publishers: npm wants 2FA, and a dry run never prompts. Run without --dry-run to be prompted, or read them yourself with \`npm trust list ${name}\`.`,
+      );
     if (!listed.ok && listed.needsOtp) {
       log(`  npm needs 2FA to list ${name}'s trusted publishers.`);
       if (npm.trustListInteractive(name)) listed = npm.trustList(name);

@@ -40,8 +40,27 @@ export interface TrustedPublisher {
 /** `npm trust` needs npm 11.15 or later. */
 const MIN_NPM_VERSION: readonly [number, number] = [11, 15];
 
+/** Longest a quiet npm call (whoami, trust list) may take. */
+const QUIET_TIMEOUT_MS = 60_000;
+/** Longest an npm call attached to the terminal may take, login and 2FA included. */
+const ATTACHED_TIMEOUT_MS = 15 * 60_000;
+
+function timedOut(
+  result: { error?: Error | undefined },
+  what: string,
+  ms: number,
+): void {
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
+    throw new Error(
+      `\`${what}\` did not finish within ${String(ms / 1000)} seconds, so it was stopped. Check your network and npm login, then re-run.`,
+    );
+}
+
 function npmPrefix(log: (line: string) => void): readonly string[] {
-  const result = spawnSync("npm", ["--version"], { encoding: "utf8" });
+  const result = spawnSync("npm", ["--version"], {
+    encoding: "utf8",
+    timeout: QUIET_TIMEOUT_MS,
+  });
   if (result.status !== 0) throw new Error("npm is not installed.");
   const version = result.stdout.trim();
   const [major = 0, minor = 0] = version.split(".").map(Number);
@@ -61,6 +80,14 @@ function runQuiet(
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve({
+        status: null,
+        stdout,
+        stderr: `\`${cmd} ${args.join(" ")}\` did not finish within ${String(QUIET_TIMEOUT_MS / 1000)} seconds, so it was stopped. Check your network.`,
+      });
+    }, QUIET_TIMEOUT_MS);
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");
@@ -72,9 +99,11 @@ function runQuiet(
       stderr += chunk;
     });
     child.on("error", (error) => {
+      clearTimeout(timer);
       resolve({ status: null, stdout, stderr: error.message });
     });
     child.on("close", (status) => {
+      clearTimeout(timer);
       resolve({ status, stdout, stderr });
     });
   });
@@ -92,19 +121,23 @@ export function npmCli(log: (line: string) => void): Npm {
   const [cmd = "npm", ...pre] = npmPrefix(log);
 
   function attached(args: readonly string[], cwd?: string): boolean {
-    return (
-      spawnSync(cmd, [...pre, ...args], {
-        stdio: ["inherit", process.stderr, "inherit"],
-        cwd,
-      }).status === 0
-    );
+    const result = spawnSync(cmd, [...pre, ...args], {
+      stdio: ["inherit", process.stderr, "inherit"],
+      cwd,
+      timeout: ATTACHED_TIMEOUT_MS,
+    });
+    timedOut(result, `npm ${args.join(" ")}`, ATTACHED_TIMEOUT_MS);
+    return result.status === 0;
   }
 
   function quiet(args: readonly string[]) {
-    return spawnSync(cmd, [...pre, ...args], {
+    const result = spawnSync(cmd, [...pre, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: QUIET_TIMEOUT_MS,
     });
+    timedOut(result, `npm ${args.join(" ")}`, QUIET_TIMEOUT_MS);
+    return result;
   }
 
   return {

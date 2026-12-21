@@ -28,6 +28,7 @@ A package may depend only on packages in a lower layer. Depending on its own lay
 function checkCommand() {
   return defineCommand({
     name: "check",
+    since: "0.3.0",
     summary: "Check that no package depends on its own layer or a higher one",
     useWhen:
       "Use when a workspace is split into layers (low-level packages below higher-level ones) and a new or changed dependency must not point sideways or up, in CI, a git hook, or after editing a package.json.",
@@ -78,6 +79,7 @@ function checkCommand() {
 function ensureSyncpackCommand() {
   return defineCommand({
     name: "ensure-syncpack",
+    since: "0.3.0",
     summary: "Make syncpack ban dependencies on the same layer or a higher one",
     useWhen:
       "Use when a workspace declares package layers and syncpack lint should enforce them, after adding a package or changing the layers file.",
