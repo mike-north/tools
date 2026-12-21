@@ -1,6 +1,6 @@
 {
   "name": "@mike-north-tools/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Command registry and dispatcher for mike-north-tools",
   "license": "MIT",
   "author": "Mike North",
