@@ -74,6 +74,7 @@ const input = z.object({
 export function skillAuditCommand(): Command {
   return defineCommand({
     name: "skill-audit",
+    since: "0.1.0",
     summary: "Scan a skills folder for secrets before it is committed",
     useWhen:
       "Use when adding or editing agent skills (.claude/skills or similar), before committing or publishing them, or in a pre-commit hook or CI job that guards a skills folder.",

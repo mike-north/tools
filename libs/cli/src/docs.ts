@@ -64,6 +64,9 @@ function renderCommandMarkdown(
   const sections = [
     heading(level, `\`${[bin, ...command.path].join(" ")}\``),
     headline(command),
+    ...(definition.since === undefined
+      ? []
+      : [`_Added in ${bin} ${definition.since}._`]),
     definition.description,
     heading(level + 1, "Usage"),
     `\`\`\`sh\n${usageLine(bin, command)}\n\`\`\``,
@@ -102,7 +105,7 @@ function renderCommandMarkdown(
 }
 
 const OUTPUT_NOTE =
-  "Pass `--format human`, `--format json` or `--format toon`. TOON is the default when an agent is detected, human text otherwise.";
+  "Pass `--format human`, `--format json` or `--format toon`. TOON is a compact, token-efficient text encoding of the same data as `--format json`, made for AI agents to read; it is the default when an agent is detected, human text otherwise.";
 
 export function renderCommandSkill(bin: string, command: Command): string {
   const { definition } = command;
@@ -185,9 +188,9 @@ export function renderReferenceTable(
   if (commands.length === 0) return "_No commands yet._\n";
   const rows = commands.map(
     (c) =>
-      `| [\`${[bin, ...c.path].join(" ")}\`](${link(c)}) | ${headline(c).replaceAll("|", "\\|")} |`,
+      `| [\`${[bin, ...c.path].join(" ")}\`](${link(c)}) | ${c.definition.since ?? ""} | ${headline(c).replaceAll("|", "\\|")} |`,
   );
-  return `| Command | What it does |\n| --- | --- |\n${rows.join("\n")}\n`;
+  return `| Command | Since | What it does |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
 }
 
 /** The reference page for one command. */

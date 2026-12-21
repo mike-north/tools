@@ -43,6 +43,14 @@ export interface CliOptions {
    * skill description.
    */
   readonly useWhen: string;
+  /**
+   * Short "start here" recipes shown at the end of top-level `--help`:
+   * what to run first for a common goal.
+   */
+  readonly startHere?: readonly {
+    readonly goal: string;
+    readonly run: string;
+  }[];
   /** Commands, and groups of commands that share a parent word. */
   readonly commands: readonly (Command | CommandGroup)[];
 }
@@ -94,7 +102,13 @@ function issuesText(issues: readonly z.core.$ZodIssue[]): string {
   return issues
     .map((issue) => {
       const path = issue.path.map(String).join(".");
-      return path === "" ? issue.message : `${path}: ${issue.message}`;
+      const missing =
+        (issue.code === "too_small" &&
+          issue.origin === "array" &&
+          issue.minimum === 1) ||
+        (issue.code === "invalid_type" && issue.input === undefined);
+      const message = missing ? "required, but not given" : issue.message;
+      return path === "" ? message : `${path}: ${message}`;
     })
     .join("\n");
 }
@@ -161,7 +175,11 @@ export function createCli(options: CliOptions): Cli {
       .helpCommand("help [command]", "Show help for a command")
       .addHelpText(
         "after",
-        `\nRun '${bin} <command> --help' for a command's options and examples.\nRun '${bin} --skill' or '${bin} <command> --skill' for agent instructions.`,
+        `${
+          options.startHere === undefined
+            ? ""
+            : `\nStart here:\n${options.startHere.map((e) => `  ${e.goal}\n      $ ${e.run}`).join("\n")}\n`
+        }\nRun '${bin} <command> --help' for a command's options and examples.\nRun '${bin} --skill' or '${bin} <command> --skill' for agent instructions.`,
       )
       .exitOverride()
       .configureOutput({ writeOut: out.stdout, writeErr: out.stderr })
@@ -233,7 +251,7 @@ export function createCli(options: CliOptions): Cli {
         .addOption(
           new Option(
             "--format <format>",
-            `Output format (default: ${chooseFormat(undefined, definition.formats, env, isAgent)})`,
+            `Output format. Default here: ${chooseFormat(undefined, definition.formats, env, isAgent)} (human text for people, toon for AI agents)`,
           ).choices(formatNames(definition.formats)),
         )
         .option(
@@ -329,8 +347,7 @@ export function createCli(options: CliOptions): Cli {
         writeError(
           context,
           format,
-          `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}`,
-          result.error.issues,
+          `invalid arguments for '${command.path.join(" ")}':\n${issuesText(result.error.issues)}\nRun '${[bin, ...command.path].join(" ")} --help' for usage.`,
           custom,
         );
         return USAGE_ERROR;

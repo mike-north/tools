@@ -40,6 +40,22 @@ export interface TrustedPublisher {
 /** `npm trust` needs npm 11.15 or later. */
 const MIN_NPM_VERSION: readonly [number, number] = [11, 15];
 
+/** Longest a quiet npm call (whoami, trust list) may take. */
+const QUIET_TIMEOUT_MS = 60_000;
+/** Longest an npm call attached to the terminal may take, login and 2FA included. */
+const ATTACHED_TIMEOUT_MS = 15 * 60_000;
+
+function timedOut(
+  result: { error?: Error | undefined },
+  what: string,
+  ms: number,
+): void {
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
+    throw new Error(
+      `\`${what}\` did not finish within ${String(ms / 1000)} seconds, so it was stopped. Check your network and npm login, then re-run.`,
+    );
+}
+
 function npmPrefix(log: (line: string) => void): readonly string[] {
   const result = spawnSync("npm", ["--version"], { encoding: "utf8" });
   if (result.status !== 0) throw new Error("npm is not installed.");
@@ -92,19 +108,23 @@ export function npmCli(log: (line: string) => void): Npm {
   const [cmd = "npm", ...pre] = npmPrefix(log);
 
   function attached(args: readonly string[], cwd?: string): boolean {
-    return (
-      spawnSync(cmd, [...pre, ...args], {
-        stdio: ["inherit", process.stderr, "inherit"],
-        cwd,
-      }).status === 0
-    );
+    const result = spawnSync(cmd, [...pre, ...args], {
+      stdio: ["inherit", process.stderr, "inherit"],
+      cwd,
+      timeout: ATTACHED_TIMEOUT_MS,
+    });
+    timedOut(result, `npm ${args.join(" ")}`, ATTACHED_TIMEOUT_MS);
+    return result.status === 0;
   }
 
   function quiet(args: readonly string[]) {
-    return spawnSync(cmd, [...pre, ...args], {
+    const result = spawnSync(cmd, [...pre, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: QUIET_TIMEOUT_MS,
     });
+    timedOut(result, `npm ${args.join(" ")}`, QUIET_TIMEOUT_MS);
+    return result;
   }
 
   return {

@@ -49,6 +49,7 @@ export interface ReleaseCheckFirstStableInput {
 // @public
 export interface SarifMergeInput {
     readonly output?: string;
+    readonly relativeTo?: "root" | "report";
     readonly reports: readonly string[];
     readonly root?: string;
 }

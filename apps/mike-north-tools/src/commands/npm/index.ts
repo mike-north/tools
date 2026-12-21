@@ -41,6 +41,7 @@ function session(cwd: string, log: (line: string) => void): Session {
 function bootstrapCommand() {
   return defineCommand({
     name: "bootstrap",
+    since: "0.2.0",
     summary: "Make sure workspace packages exist on npm",
     useWhen:
       "Use when a new public package in the monorepo has never been published and needs its name on the npm registry before trusted publishing or the first release, or to check which packages are still missing.",
@@ -110,6 +111,7 @@ function bootstrapCommand() {
 function trustEnsureCommand() {
   return defineCommand({
     name: "ensure",
+    since: "0.2.0",
     summary: "Make sure packages trust a CI workflow to publish them",
     useWhen:
       "Use when setting up npm trusted publishing for a package, adding a second publishing workflow, or checking that packages trust the workflow that releases them.",
@@ -153,7 +155,9 @@ function trustEnsureCommand() {
       dryRun: z
         .boolean()
         .default(false)
-        .describe("Report what would be added; add nothing"),
+        .describe(
+          "Report what would be added; add nothing. Never logs in or prompts, so it needs an existing npm login",
+        ),
     }),
     positionals: ["packages"],
     examples: [

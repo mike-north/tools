@@ -7,6 +7,7 @@ import type { PackageInfo } from "../package-info.ts";
 export function doctorCommand(self: PackageInfo): Command {
   return defineCommand({
     name: "doctor",
+    since: "0.1.0",
     summary: "Show which copy of the CLI is running and how it was chosen",
     useWhen:
       "Use when a command behaves unlike its docs, when a project pins a different version, or to check whether an agent was detected and which output format is the default.",

@@ -73,17 +73,39 @@ describe("npm trust ensure", () => {
   });
 
   it("changes nothing with --dry-run", async () => {
-    const npm = fakeNpm({ claimed: ["app"], loggedIn: false });
+    const npm = fakeNpm({ claimed: ["app"] });
     const report = await trustEnsure(
       { ...defaults, packages: ["app"], all: false, dryRun: true },
       session(npm),
     );
-    expect(npm.calls).toEqual(["login"]);
+    expect(npm.calls).toEqual([]);
     expect(report.packages[0]?.publishers[0]?.state).toBe("would-add");
     expect(ensureReady(report)).toBe(false);
     expect(renderTrustEnsure(report)).toContain(
       "✗ app: acme/tools → release.yml: would add",
     );
+  });
+
+  it("never logs in during --dry-run, and says what is missing", async () => {
+    const npm = fakeNpm({ claimed: ["app"], loggedIn: false });
+    await expect(
+      trustEnsure(
+        { ...defaults, packages: ["app"], all: false, dryRun: true },
+        session(npm),
+      ),
+    ).rejects.toThrow(/never logs in.*npm login/);
+    expect(npm.calls).toEqual([]);
+  });
+
+  it("never prompts for 2FA during --dry-run", async () => {
+    const npm = fakeNpm({ claimed: ["app"], otpOnce: true });
+    await expect(
+      trustEnsure(
+        { ...defaults, packages: ["app"], all: false, dryRun: true },
+        session(npm),
+      ),
+    ).rejects.toThrow(/never prompts/);
+    expect(npm.calls).toEqual([]);
   });
 
   it("reports packages that are not on npm yet", async () => {

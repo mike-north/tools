@@ -15,6 +15,7 @@ import { ROLLUPS } from "./rollup.ts";
 function ensurePathsCommand() {
   return defineCommand({
     name: "ensure-paths",
+    since: "0.3.0",
     summary:
       "Make each package's tsconfig resolve its workspace dependencies to their declaration rollup",
     useWhen:

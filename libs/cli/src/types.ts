@@ -92,6 +92,12 @@ export interface CommandDefinition<S extends InputSchema, T> {
    * Defaults to `public`.
    */
   readonly releaseTag?: ReleaseTag;
+  /**
+   * The version of the package that first shipped this command, such as
+   * `0.3.0`. Shown in the README table and the command's page, so a reader
+   * of the docs can tell whether their installed version has it.
+   */
+  readonly since?: string;
   /** Guidance for agents, rendered into `--skill`. */
   readonly agentNotes?: readonly string[];
   run(input: z.output<S>, context: CommandContext): T | Promise<T>;

@@ -375,6 +375,21 @@ function mergeRuns(
   });
 }
 
+/** Whether a run has a relative file path that no `uriBaseId` places. */
+function hasUnbasedRelativeUri(run: Run): boolean {
+  let found = false;
+  eachArtifactLocation(run, (l) => {
+    if (
+      l.uri !== undefined &&
+      !isAbsolute(l.uri) &&
+      !/^[a-z][a-z0-9+.-]*:/i.test(l.uri) &&
+      (l.uriBaseId === undefined || baseFolder(run, l.uriBaseId, "\0") === "\0")
+    )
+      found = true;
+  });
+  return found;
+}
+
 function samePath(a: string, b: string): boolean {
   const real = (p: string) => (existsSync(p) ? realpathSync(p) : resolve(p));
   return real(a) === real(b);
@@ -390,8 +405,10 @@ export function mergeReports(options: {
   readonly inputs: readonly ReportInput[];
   readonly root: string;
   readonly output: string;
+  /** Called with a warning about a report whose paths may be misplaced. */
+  readonly warn?: ((message: string) => void) | undefined;
 }): MergeReport {
-  const { inputs, root, output } = options;
+  const { inputs, root, output, warn } = options;
   if (inputs.some((i) => samePath(i.file, output)))
     throw new Error(`The output ${output} is also an input; pick another.`);
   rmSync(output, { force: true });
@@ -401,10 +418,24 @@ export function mergeReports(options: {
       `Missing reports: ${missing.map((i) => relative(root, i.file) || i.file).join(", ")}. Nothing was written.`,
     );
   if (inputs.length === 0) throw new Error("No reports to merge.");
+  const read = inputs.map(({ file, baseDir }) => ({
+    file,
+    baseDir,
+    runs: readRuns(file),
+  }));
+  if (warn !== undefined) {
+    for (const { file, baseDir, runs } of read) {
+      if (
+        resolve(baseDir) !== dirname(resolve(file)) &&
+        runs.some((run) => hasUnbasedRelativeUri(run))
+      )
+        warn(
+          `${relative(root, file) || file} has relative paths with no base, resolved against ${baseDir}. If they are relative to the report's own folder, pass --relative-to report (or use \`sarif monorepo-merge\`).`,
+        );
+    }
+  }
   const runs = mergeRuns(
-    inputs.flatMap(({ file, baseDir }) =>
-      readRuns(file).map((run) => ({ run, baseDir })),
-    ),
+    read.flatMap(({ baseDir, runs }) => runs.map((run) => ({ run, baseDir }))),
     root,
   );
   const log = {
