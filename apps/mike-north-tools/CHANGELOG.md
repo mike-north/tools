@@ -1,5 +1,20 @@
 # mike-north-tools
 
+## 0.4.0
+
+### Minor Changes
+
+- 00e1e5b: Add a read-only standards check with human, JSON, TOON, and SARIF output.
+
+### Patch Changes
+
+- aef9b32: Plainer errors and help. A missing required argument now says `reports: required, but not given` and points to `--help`, instead of dumping a raw validation error. `mntools --help | head` no longer crashes with an EPIPE stack trace. `--format` help now says which format is the default here and for whom, and `--skill` output explains TOON. Top-level help gains a "Start here" list (`startHere` option on `createCli`). Commands can declare `since`, which the README table and command pages show.
+- e254729: `mntools npm bootstrap` stops polling the registry when a later publish fails, so the process exits. Registry lookups use plain `npm`, run a few at a time, and a failed lookup counts as "not visible yet". Background polls no longer print into npm's prompts, and the no-terminal `--wait-minutes` counts from the first publish.
+- aef9b32: `sarif merge` no longer silently puts per-package findings at the repo root. A report outside the root with relative paths and no base now produces a warning, and `--relative-to report` resolves such paths against the folder holding each report. `sarif merge --help` points to `sarif monorepo-merge`.
+- aef9b32: Make `npm trust ensure --dry-run` strictly read-only and non-interactive: it never logs in, opens a browser or asks for 2FA, and fails fast with a clear message when it cannot read the trust state. npm calls now time out with a clear message instead of hanging.
+- Updated dependencies [aef9b32]
+  - @mike-north-tools/cli@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes
